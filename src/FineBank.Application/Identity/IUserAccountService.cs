@@ -1,0 +1,21 @@
+using FineBank.Domain.Models.Users;
+
+namespace FineBank.Application.Identity;
+
+public interface IUserAccountService
+{
+    Task<User> CreateAsync(
+        string fullName,
+        string email,
+        string password,
+        DateTimeOffset termsAcceptedAt,
+        CancellationToken cancellationToken);
+
+    Task<User?> GetByIdAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<User?> VerifyPasswordAsync(string email, string password, CancellationToken cancellationToken);
+
+    Task<string?> CreatePasswordResetTokenAsync(string email, CancellationToken cancellationToken);
+
+    Task<Guid?> ResetPasswordAsync(string email, string token, string newPassword, CancellationToken cancellationToken);
+}

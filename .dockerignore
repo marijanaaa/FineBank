@@ -1,0 +1,17 @@
+**/bin
+**/obj
+**/TestResults
+.git
+.idea
+.vs
+.claude
+.env
+.env.*
+**/*.pfx
+**/*.pem
+**/*.key
+**/appsettings.Local.json
+certs
+keys
+docs
+tests

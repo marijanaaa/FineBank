@@ -1,0 +1,51 @@
+name: finebank
+
+services:
+  api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailbox:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: https://+:8443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/finebank.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${CERTIFICATE_PASSWORD:?Set it in .env}
+      ConnectionStrings__FineBank: Host=postgres;Database=finebank;Username=finebank;Password=${POSTGRES_PASSWORD:?Set it in .env};GSS Encryption Mode=Disable
+      DataProtection__KeysPath: /keys
+      Smtp__Host: mailbox
+      Plaid__ClientId: ${PLAID_CLIENT_ID:?Set it in .env}
+      Plaid__Secret: ${PLAID_SECRET:?Set it in .env}
+    ports:
+      - "127.0.0.1:7443:8443"
+    volumes:
+      - ./certs:/certs:ro
+      - api-keys:/keys
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: finebank
+      POSTGRES_USER: finebank
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set it in .env}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finebank -d finebank"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailbox:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+volumes:
+  postgres-data:
+  api-keys:

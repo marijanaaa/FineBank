@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>finebank-webapi</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" PrivateAssets="all" ExcludeAssets="contentFiles" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FineBank.Application\FineBank.Application.csproj" />
+    <ProjectReference Include="..\FineBank.Infrastructure.DAL.PostgreSql\FineBank.Infrastructure.DAL.PostgreSql.csproj" />
+    <ProjectReference Include="..\FineBank.Infrastructure.Notifications.Email\FineBank.Infrastructure.Notifications.Email.csproj" />
+    <ProjectReference Include="..\FineBank.Infrastructure.OpenBanking.Plaid\FineBank.Infrastructure.OpenBanking.Plaid.csproj" />
+  </ItemGroup>
+</Project>

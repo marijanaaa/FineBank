@@ -1,0 +1,148 @@
+# FineBank
+
+FineBank is a learning project: a web app that shows a user's bank accounts, transactions, bills, expenses and savings goals in one place. It uses US dollars and test data from the Plaid Sandbox only. It only reads bank data and never moves money.
+
+This repository currently contains the **backend API**. The frontend will be added later.
+
+## What works now
+
+- Signup, login with "Keep me signed in", logout and password reset by email
+- Sessions that end after 15 minutes without activity, or after 7 days with "Keep me signed in"
+- Login blocked for 15 minutes after 5 failed attempts
+- Connecting, reconnecting and removing banks through the Plaid Sandbox
+- Accounts with the total balance, and transactions with filters
+- Bank data updates at login (if older than 6 hours) and in the background
+
+Next: spending charts and bills.
+
+## Technology
+
+| Part | Technology |
+| --- | --- |
+| API | .NET 10, ASP.NET Core |
+| Commands and queries (CQRS) | Wolverine, FluentValidation |
+| Login | ASP.NET Core Identity with a secure cookie |
+| Bank data | Plaid Sandbox |
+| Database | PostgreSQL, Entity Framework Core |
+| Tests | NUnit, NSubstitute, Testcontainers |
+| Local environment | Docker Compose |
+
+## Settings file
+
+The API and its tests need `appsettings.json`, which git ignores. Create it once from the example:
+
+```bash
+cp src/FineBank.Presentation.WebApi/appsettings.example.json src/FineBank.Presentation.WebApi/appsettings.json
+```
+
+Keep passwords and keys out of both files. If you add a setting, add it to the example too.
+
+## Plaid keys
+
+The API does not start without them. Create a free account at [dashboard.plaid.com](https://dashboard.plaid.com) and copy the `client_id` and the **Sandbox** secret. The steps below show where to put them.
+
+## Run it with Docker
+
+You need Docker and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). For this option, the SDK is used only to create the HTTPS certificate.
+
+1. Copy `example.env` to `.env` and set both passwords and both Plaid keys. Use only letters and numbers in the passwords.
+2. Create a trusted local certificate. Use the same password as `CERTIFICATE_PASSWORD` in `.env`:
+
+   ```bash
+   dotnet dev-certs https --trust -ep certs/finebank.pfx -p <CERTIFICATE_PASSWORD>
+   ```
+
+3. Start everything:
+
+   ```bash
+   docker compose up --build
+   ```
+
+| Address | What it is |
+| --- | --- |
+| https://localhost:7443/swagger | API documentation, where you can try the endpoints |
+| http://localhost:8025 | Test mailbox with all emails that FineBank sends |
+| localhost:5434 | PostgreSQL (database and user: `finebank`) |
+
+At the very first start, the log shows one failed query for `__EFMigrationsHistory`. This is normal: the database is still empty.
+
+`docker compose down` stops everything. Adding `-v` also **deletes the database**.
+
+## Run the API without Docker
+
+PostgreSQL and the mailbox still run in Docker.
+
+```bash
+docker compose up -d postgres mailbox
+cd src/FineBank.Presentation.WebApi
+dotnet user-secrets set "ConnectionStrings:FineBank" "Host=localhost;Port=5434;Database=finebank;Username=finebank;Password=<POSTGRES_PASSWORD>"
+dotnet user-secrets set "Plaid:ClientId" "<PLAID_CLIENT_ID>"
+dotnet user-secrets set "Plaid:Secret" "<PLAID_SECRET>"
+dotnet run
+```
+
+The API updates the database structure when it starts.
+
+## Log in with Swagger
+
+1. Create a user with `POST /api/auth/register`.
+2. Click **Authorize**, enter the email address as `username` and the password, and click **Authorize** again.
+3. Swagger now sends the token with every call, so all endpoints work.
+
+The token follows the same rules as a login in the app: it stops working after 15 minutes without activity or after `POST /api/auth/logout`. It works only where Swagger is turned on (`Swagger:Enabled` in `appsettings.json`). The web app uses a secure cookie instead.
+
+## Connect a test bank
+
+There is no frontend yet, so Swagger has two extra endpoints that replace the Plaid Link window. They exist only where Swagger is turned on.
+
+1. Log in with Swagger.
+2. Call `POST /api/dev/bank-connections`. The username chooses the test data: `user_transactions_dynamic` has 6 months of realistic transactions, `user_good` has 2 years and also investment accounts.
+3. Call `GET /api/bank-connections` until the status is `Ready`, then `GET /api/accounts` and `GET /api/transactions`.
+
+`POST /api/dev/bank-connections/{id}/expire` followed by `POST /api/bank-connections/{id}/sync` shows what happens when bank access expires. Finishing a reconnect needs Plaid Link, so it can be tried only with a frontend.
+
+## Run the tests
+
+Docker must be running, because some tests start a temporary PostgreSQL and mailbox.
+
+```bash
+dotnet test
+```
+
+Test names follow Given/When/Then, for example `Given_WrongPassword_When_LoginIsCalled_Then_...`.
+
+## Project structure
+
+```text
+src/
+  FineBank.Domain                              Business rules. Depends on nothing else.
+  FineBank.Application                         Commands, queries and their handlers (CQRS folder)
+  FineBank.Infrastructure.DAL.PostgreSql       Database, users and passwords
+  FineBank.Infrastructure.Notifications.Email  Sending emails
+  FineBank.Infrastructure.OpenBanking.Plaid    Bank data from Plaid
+  FineBank.Presentation.WebApi                 Controllers, login cookie, error handling
+tests/                                         Unit, integration and architecture tests
+docs/                                          Requirements and user stories
+```
+
+A request goes from a **controller** to a **command** (changes data) or a **query** (only reads data). Wolverine checks it with its **validator** and passes it to its **handler**. Each command or query has its own folder, for example `CQRS/Users/Commands/LogIn`.
+
+## Change the database
+
+After changing an entity, create a migration. The API applies it at the next start.
+
+```bash
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add <Name> --project src/FineBank.Infrastructure.DAL.PostgreSql --startup-project src/FineBank.Presentation.WebApi
+```
+
+## Security
+
+- Never commit `.env`, certificates or keys. Git ignores them.
+- Use only Plaid Sandbox test data, never a real bank account.
+- Plaid access tokens are stored encrypted. If the API keys folder (`DataProtection:KeysPath`) is lost, banks must be connected again.
+
+## Documents
+
+- [Software requirements](docs/FineBank-SRS.docx)
+- [User stories](docs/FineBank-User-Stories.xlsx)

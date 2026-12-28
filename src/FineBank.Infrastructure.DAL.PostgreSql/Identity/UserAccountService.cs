@@ -1,0 +1,109 @@
+using FineBank.Application.Identity;
+using FineBank.Domain.Exceptions;
+using FineBank.Domain.Models.Users;
+using FineBank.Infrastructure.DAL.PostgreSql.Entities;
+
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+using Npgsql;
+
+namespace FineBank.Infrastructure.DAL.PostgreSql.Identity;
+
+public class UserAccountService(UserManager<UserEntity> userManager) : IUserAccountService
+{
+    private static readonly string _unusedHash =
+        new PasswordHasher<UserEntity>().HashPassword(null!, Guid.NewGuid().ToString());
+
+    public async Task<User> CreateAsync(
+        string fullName,
+        string email,
+        string password,
+        DateTimeOffset termsAcceptedAt,
+        CancellationToken cancellationToken)
+    {
+        var user = new UserEntity
+        {
+            Id = Guid.NewGuid(),
+            FullName = fullName,
+            Email = email,
+            UserName = email,
+            TermsAcceptedAt = termsAcceptedAt
+        };
+
+        IdentityResult result;
+        try
+        {
+            result = await userManager.CreateAsync(user, password);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            result = IdentityResult.Failed(userManager.ErrorDescriber.DuplicateEmail(email));
+        }
+
+        Throw.On(
+            () => result.Errors.Any(x => x.Code is nameof(IdentityErrorDescriber.DuplicateEmail)
+                or nameof(IdentityErrorDescriber.DuplicateUserName)),
+            () => new EmailAlreadyRegisteredException());
+
+        EnsureSucceeded(result);
+        return user.ToDomain();
+    }
+
+    public async Task<User?> GetByIdAsync(Guid userId, CancellationToken cancellationToken) =>
+        (await userManager.FindByIdAsync(userId.ToString()))?.ToDomain();
+
+    public async Task<User?> VerifyPasswordAsync(string email, string password, CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByEmailAsync(email);
+
+        if (user is null || await userManager.IsLockedOutAsync(user))
+        {
+            userManager.PasswordHasher.VerifyHashedPassword(user!, _unusedHash, password);
+            return null;
+        }
+
+        if (!await userManager.CheckPasswordAsync(user, password))
+        {
+            await userManager.AccessFailedAsync(user);
+            return null;
+        }
+
+        await userManager.ResetAccessFailedCountAsync(user);
+        return user.ToDomain();
+    }
+
+    public async Task<string?> CreatePasswordResetTokenAsync(string email, CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByEmailAsync(email);
+        return user is null ? null : await userManager.GeneratePasswordResetTokenAsync(user);
+    }
+
+    public async Task<Guid?> ResetPasswordAsync(
+        string email,
+        string token,
+        string newPassword,
+        CancellationToken cancellationToken)
+    {
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is null)
+            return null;
+
+        var result = await userManager.ResetPasswordAsync(user, token, newPassword);
+        if (result.Errors.Any(x => x.Code is nameof(IdentityErrorDescriber.InvalidToken)
+                or nameof(IdentityErrorDescriber.ConcurrencyFailure)))
+            return null;
+
+        EnsureSucceeded(result);
+
+        EnsureSucceeded(await userManager.SetLockoutEndDateAsync(user, null));
+        EnsureSucceeded(await userManager.ResetAccessFailedCountAsync(user));
+        return user.Id;
+    }
+
+    private static void EnsureSucceeded(IdentityResult result) =>
+        Throw.On(
+            () => !result.Succeeded,
+            () => new UserAccountOperationFailedException(result.Errors.Select(x => x.Code)));
+}
