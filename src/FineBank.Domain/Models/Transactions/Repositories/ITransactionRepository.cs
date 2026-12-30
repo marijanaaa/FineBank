@@ -7,7 +7,6 @@ public interface ITransactionRepository
     Task<IReadOnlyList<Transaction>> GetByProviderIdsAsync(
         IReadOnlyCollection<string> providerTransactionIds, CancellationToken cancellationToken);
 
-    /// <summary>Returns transactions from newest to oldest, without those of removed accounts.</summary>
     Task<IReadOnlyList<Transaction>> GetPageAsync(
         Guid userId,
         Guid? accountId,

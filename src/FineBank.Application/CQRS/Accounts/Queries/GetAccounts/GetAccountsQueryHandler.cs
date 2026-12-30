@@ -13,7 +13,6 @@ public class GetAccountsQueryHandler(
 {
     public async Task<AccountsResponseDto> Handle(GetAccountsQuery query, CancellationToken cancellationToken)
     {
-        // Accounts first: a connection that is removed in between then hides its accounts instead of breaking the page.
         var accounts = await accountRepository.GetAllForUserAsync(currentUser.UserId, cancellationToken);
         var connections = await connectionRepository.GetAllForUserAsync(currentUser.UserId, cancellationToken);
 

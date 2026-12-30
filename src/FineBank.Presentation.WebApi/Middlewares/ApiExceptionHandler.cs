@@ -22,7 +22,7 @@ public class ApiExceptionHandler(IProblemDetailsService problemDetailsService) :
             },
             InvalidCredentialsException or UserNotLoggedInException => Create(StatusCodes.Status401Unauthorized, exception),
             EntityNotFoundException => Create(StatusCodes.Status404NotFound, exception),
-            BankReconnectRequiredException => Create(StatusCodes.Status409Conflict, exception),
+            BankReconnectRequiredException or BankAccessLostException => Create(StatusCodes.Status409Conflict, exception),
             BankDataUnavailableException => Create(StatusCodes.Status502BadGateway, exception),
             EmailAlreadyRegisteredException => Create(StatusCodes.Status409Conflict, exception),
             DomainException => Create(StatusCodes.Status400BadRequest, exception),

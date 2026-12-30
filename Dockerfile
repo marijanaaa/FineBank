@@ -11,6 +11,7 @@ COPY src/FineBank.Presentation.WebApi/FineBank.Presentation.WebApi.csproj src/Fi
 RUN dotnet restore src/FineBank.Presentation.WebApi
 
 COPY src/ src/
+RUN cp src/FineBank.Presentation.WebApi/appsettings.example.json src/FineBank.Presentation.WebApi/appsettings.json
 RUN dotnet publish src/FineBank.Presentation.WebApi -c Release -o /app --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0

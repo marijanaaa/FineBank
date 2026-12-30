@@ -38,11 +38,11 @@ public class BankConnectionsController(IMessageBus messageBus) : ControllerBase
     [HttpPost("{id:guid}/link-token")]
     [ProducesResponseType<LinkTokenResponseDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> CreateReconnectLinkToken(Guid id, CancellationToken cancellationToken) =>
         Ok(await messageBus.InvokeAsync<LinkTokenResponseDto>(new CreateLinkTokenCommand(id), cancellationToken));
 
-    /// <summary>Starts an update in the background. Also call it after the user has reconnected the bank.</summary>
     [HttpPost("{id:guid}/sync")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

@@ -4,5 +4,6 @@ public enum BankConnectionStatus
 {
     Loading,
     Ready,
-    ReconnectRequired
+    ReconnectRequired,
+    ConnectAgainRequired
 }

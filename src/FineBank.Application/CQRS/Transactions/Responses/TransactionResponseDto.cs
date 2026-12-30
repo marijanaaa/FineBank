@@ -3,7 +3,6 @@ using FineBank.Domain.Models.Transactions;
 
 namespace FineBank.Application.CQRS.Transactions.Responses;
 
-/// <param name="Amount">Never negative. The type shows the direction: Debit is money out, Credit is money in.</param>
 public record TransactionResponseDto(
     Guid Id,
     Guid AccountId,

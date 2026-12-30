@@ -25,7 +25,6 @@ public class Transaction
 
     public string? LogoUrl { get; private set; }
 
-    /// <summary>Positive is money out, negative is money in.</summary>
     public decimal Amount { get; private set; }
 
     public string? Currency { get; private set; }

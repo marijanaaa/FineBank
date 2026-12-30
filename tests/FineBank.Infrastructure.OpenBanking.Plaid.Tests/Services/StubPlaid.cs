@@ -5,7 +5,6 @@ using FineBank.Infrastructure.OpenBanking.Plaid.Services;
 
 namespace FineBank.Infrastructure.OpenBanking.Plaid.Tests.Services;
 
-/// <summary>Answers requests with prepared responses, in order, and remembers what was sent.</summary>
 public class StubPlaid : HttpMessageHandler
 {
     private readonly Queue<(HttpStatusCode Status, string Body)> _responses = new();

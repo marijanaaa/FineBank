@@ -7,12 +7,10 @@ using FineBank.Domain.Models.Transactions;
 
 namespace FineBank.Presentation.WebApi.Tests.IntegrationTests;
 
-/// <summary>Replaces Plaid in tests. Each login has its own accounts and transactions.</summary>
 public class FakeBank : IBankDataProvider, ISandboxBank
 {
     private readonly ConcurrentDictionary<string, Login> _loginsByAccessToken = new();
 
-    /// <summary>Logs in at a bank that the user may already have connected.</summary>
     public Login LogIn(string institutionId, params BankAccount[] accounts)
     {
         var login = new Login(institutionId, accounts);

@@ -7,7 +7,6 @@ public abstract class BankTestBase : ApiTestBase
 {
     protected static FakeBank Bank => Api.Bank;
 
-    /// <summary>A different bank in every test.</summary>
     protected string InstitutionId { get; private set; } = null!;
 
     [SetUp]
@@ -21,7 +20,6 @@ public abstract class BankTestBase : ApiTestBase
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    /// <summary>Connects the bank and waits until its transactions are loaded.</summary>
     protected async Task GivenConnectedAsync(FakeBank.Login login, HttpClient? browser = null)
     {
         await ConnectAsync(login, browser);

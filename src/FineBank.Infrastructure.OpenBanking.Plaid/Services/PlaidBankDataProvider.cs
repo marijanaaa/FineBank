@@ -47,7 +47,8 @@ public class PlaidBankDataProvider(PlaidClient client) : IBankDataProvider
     {
         var item = await client.PostAsync<PlaidItemResponse>(
             "/item/get", new { AccessToken = accessToken }, cancellationToken);
-        var institutionId = item.Item.InstitutionId ?? throw new BankDataUnavailableException("INSTITUTION_MISSING");
+        var institutionId = Throw.OnNull(
+            item.Item.InstitutionId, () => new BankDataUnavailableException("INSTITUTION_MISSING"));
 
         var response = await client.PostAsync<PlaidInstitutionResponse>(
             "/institutions/get_by_id",
@@ -81,7 +82,6 @@ public class PlaidBankDataProvider(PlaidClient client) : IBankDataProvider
             catch (BankDataUnavailableException exception) when (
                 exception.ErrorCode == PlaidErrorCodes.ChangedDuringPagination && attempt < MaximumReadAttempts)
             {
-                // Plaid requires starting again from the first page.
             }
         }
     }
@@ -96,7 +96,6 @@ public class PlaidBankDataProvider(PlaidClient client) : IBankDataProvider
         catch (BankDataUnavailableException exception) when (
             exception.ErrorCode is PlaidErrorCodes.ItemNotFound or PlaidErrorCodes.InvalidAccessToken)
         {
-            // The access has already ended.
         }
     }
 

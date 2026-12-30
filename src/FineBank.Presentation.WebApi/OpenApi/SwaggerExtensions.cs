@@ -30,6 +30,9 @@ public static class SwaggerExtensions
     public static IServiceCollection AddSwagger(this IServiceCollection services) =>
         services.AddEndpointsApiExplorer().AddSwaggerGen(options =>
         {
+            options.SupportNonNullableReferenceTypes();
+            options.SchemaFilter<RequiredResponsePropertiesFilter>();
+            options.OperationFilter<UnauthorizedResponseFilter>();
             options.AddSecurityDefinition(SecuritySchemeName, new OpenApiSecurityScheme
             {
                 Type = SecuritySchemeType.OAuth2,

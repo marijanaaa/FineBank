@@ -41,7 +41,6 @@ public class AccountsController(IMessageBus messageBus) : ControllerBase
         Ok(await messageBus.InvokeAsync<TransactionPageResponseDto>(
             new GetTransactionsQuery(id, TransactionFilter.All, cursor, limit), cancellationToken));
 
-    /// <summary>Changes the branch name. Data from the bank cannot be changed.</summary>
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]

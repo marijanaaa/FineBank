@@ -7,7 +7,6 @@ namespace FineBank.Infrastructure.OpenBanking.Plaid.Services;
 
 public static class PlaidMapper
 {
-    /// <summary>Returns nothing for account types that FineBank does not support.</summary>
     public static BankAccount? ToBankAccount(PlaidAccount account)
     {
         AccountType? type = account.Type switch
@@ -55,7 +54,6 @@ public static class PlaidMapper
         {
             ("TRANSFER_IN" or "TRANSFER_OUT", _) => TransactionCategory.Transfer,
             (_, "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT") => TransactionCategory.Transfer,
-            // The loan account receives the payment that already counts as an expense of the paying account.
             ("LOAN_PAYMENTS", _) when transaction.Amount < 0 => TransactionCategory.Transfer,
             (_, "LOAN_PAYMENTS_MORTGAGE_PAYMENT") => TransactionCategory.Housing,
             ("RENT_AND_UTILITIES" or "HOME_IMPROVEMENT", _) => TransactionCategory.Housing,

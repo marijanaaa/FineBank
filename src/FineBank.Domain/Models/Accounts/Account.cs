@@ -36,14 +36,12 @@ public class Account
 
     public AccountType Type { get; private set; }
 
-    /// <summary>For credit cards and loans, a positive balance is the amount owed.</summary>
     public decimal? Balance { get; private set; }
 
     public string? Currency { get; private set; }
 
     public string? BranchName { get; private set; }
 
-    /// <summary>A removed account stays as a marker, so that the next update does not bring it back.</summary>
     public bool IsRemoved { get; private set; }
 
     public bool IsDebt => Type is AccountType.CreditCard or AccountType.Loan;

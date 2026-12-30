@@ -53,6 +53,12 @@ public class SyncBankConnectionCommandHandler(
             await ChangeAsync(connection.Id, x => x.RequireReconnect(), cancellationToken);
             return;
         }
+        catch (BankAccessLostException)
+        {
+            logger.LogWarning("The access token of bank connection {ConnectionId} cannot be decrypted", connection.Id);
+            await ChangeAsync(connection.Id, x => x.RequireConnectingAgain(), cancellationToken);
+            return;
+        }
         catch (BankDataUnavailableException exception)
         {
             logger.LogWarning(
@@ -76,7 +82,6 @@ public class SyncBankConnectionCommandHandler(
             {
                 var connection = await connectionRepository.LockAsync(readConnection.Id, cancellationToken);
 
-                // Another update or a restored account changed the cursor meanwhile, so these changes are outdated.
                 if (connection is null || connection.SyncCursor != readConnection.SyncCursor)
                     return;
 

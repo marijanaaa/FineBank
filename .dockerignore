@@ -10,6 +10,7 @@
 **/*.pfx
 **/*.pem
 **/*.key
+**/appsettings.json
 **/appsettings.Local.json
 certs
 keys

@@ -18,11 +18,9 @@ public class GetTransactionsQueryHandler(
         if (!string.IsNullOrEmpty(query.Cursor))
             TransactionCursor.TryParse(query.Cursor, out after);
 
-        // One more than needed shows whether older transactions exist.
         var found = await transactionRepository.GetPageAsync(
             currentUser.UserId, query.AccountId, query.Filter, after, query.Limit + 1, cancellationToken);
 
-        // Accounts after transactions: a transaction whose account was removed in between is left out.
         var accounts = (await accountRepository.GetAllForUserAsync(currentUser.UserId, cancellationToken))
             .ToDictionary(x => x.Id);
         Throw.On(

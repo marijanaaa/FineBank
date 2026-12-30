@@ -35,11 +35,16 @@ The API and its tests need `appsettings.json`, which git ignores. Create it once
 cp src/FineBank.Presentation.WebApi/appsettings.example.json src/FineBank.Presentation.WebApi/appsettings.json
 ```
 
-Keep passwords and keys out of both files. If you add a setting, add it to the example too.
+Put your own keys only in `appsettings.json`, never in the example. If you add a setting, add it to the example too, without secret values.
+
+Docker does not use your `appsettings.json`. The image is built with the example file, and the keys come from `.env`.
 
 ## Plaid keys
 
-The API does not start without them. Create a free account at [dashboard.plaid.com](https://dashboard.plaid.com) and copy the `client_id` and the **Sandbox** secret. The steps below show where to put them.
+The API does not start without them. Create a free account at [dashboard.plaid.com](https://dashboard.plaid.com) and copy the `client_id` and the **Sandbox** secret. Put them in:
+
+- `appsettings.json`, section `Plaid`, to run the API without Docker and from an IDE
+- `.env`, to run it with Docker
 
 ## Run it with Docker
 
@@ -76,8 +81,6 @@ PostgreSQL and the mailbox still run in Docker.
 docker compose up -d postgres mailbox
 cd src/FineBank.Presentation.WebApi
 dotnet user-secrets set "ConnectionStrings:FineBank" "Host=localhost;Port=5434;Database=finebank;Username=finebank;Password=<POSTGRES_PASSWORD>"
-dotnet user-secrets set "Plaid:ClientId" "<PLAID_CLIENT_ID>"
-dotnet user-secrets set "Plaid:Secret" "<PLAID_SECRET>"
 dotnet run
 ```
 
@@ -100,6 +103,32 @@ There is no frontend yet, so Swagger has two extra endpoints that replace the Pl
 3. Call `GET /api/bank-connections` until the status is `Ready`, then `GET /api/accounts` and `GET /api/transactions`.
 
 `POST /api/dev/bank-connections/{id}/expire` followed by `POST /api/bank-connections/{id}/sync` shows what happens when bank access expires. Finishing a reconnect needs Plaid Link, so it can be tried only with a frontend.
+
+## Connect a frontend
+
+The API does not allow calls from other addresses (no CORS). The frontend sends its calls to its own address, and its development server passes `/api` on to the API. With Vite:
+
+```ts
+server: {
+  port: 5173,
+  proxy: {
+    "/api": { target: "https://localhost:7443", secure: false },
+  },
+}
+```
+
+The development server must use HTTPS, because the login cookie is secure and the API accepts changes only from `Frontend:BaseUrl` (`https://localhost:5173`).
+
+The status in `GET /api/bank-connections` tells the frontend what to show:
+
+| Status | Meaning |
+| --- | --- |
+| `Loading` | The first data is being loaded. Ask again after a few seconds. |
+| `Ready` | The data can be shown. |
+| `ReconnectRequired` | Open Plaid Link with `POST /api/bank-connections/{id}/link-token`, then call `/sync`. |
+| `ConnectAgainRequired` | The access is lost. The user removes the accounts and connects the bank again. |
+
+Bank logos are only in `GET /api/bank-connections`. Match them to accounts by `bankConnectionId`.
 
 ## Run the tests
 
@@ -138,9 +167,9 @@ dotnet ef migrations add <Name> --project src/FineBank.Infrastructure.DAL.Postgr
 
 ## Security
 
-- Never commit `.env`, certificates or keys. Git ignores them.
+- Never commit `.env`, `appsettings.json`, certificates or keys. Git ignores them.
 - Use only Plaid Sandbox test data, never a real bank account.
-- Plaid access tokens are stored encrypted. If the API keys folder (`DataProtection:KeysPath`) is lost, banks must be connected again.
+- Plaid access tokens are stored encrypted. If the API keys folder (`DataProtection:KeysPath`) is lost, banks must be connected again. Docker and an IDE use different keys, so do not switch between them with the same connected banks.
 
 ## Documents
 

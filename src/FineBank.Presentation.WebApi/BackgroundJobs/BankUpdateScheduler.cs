@@ -4,9 +4,6 @@ using Wolverine;
 
 namespace FineBank.Presentation.WebApi.BackgroundJobs;
 
-/// <summary>
-/// Regularly looks for bank connections that are due for an update. Failed updates are repeated at the next check.
-/// </summary>
 public class BankUpdateScheduler(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,

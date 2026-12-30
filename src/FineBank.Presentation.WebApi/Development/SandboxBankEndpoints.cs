@@ -1,17 +1,11 @@
-using FineBank.Application.CQRS.BankConnections.Commands.ConnectBank;
+using FineBank.Application.CQRS.BankConnections.Commands.ConnectSandboxBank;
+using FineBank.Application.CQRS.BankConnections.Commands.ExpireSandboxLogin;
 using FineBank.Application.CQRS.BankConnections.Responses;
-using FineBank.Application.Identity;
-using FineBank.Application.OpenBanking;
-using FineBank.Domain.Exceptions;
-using FineBank.Domain.Models.BankConnections.Repositories;
 
 using Wolverine;
 
 namespace FineBank.Presentation.WebApi.Development;
 
-/// <summary>
-/// Endpoints for trying bank connections without a frontend. They exist only where Swagger is turned on.
-/// </summary>
 public static class SandboxBankEndpoints
 {
     private const string DefaultUsername = "user_transactions_dynamic";
@@ -29,30 +23,14 @@ public static class SandboxBankEndpoints
     }
 
     private static async Task<IResult> ConnectAsync(
-        ISandboxBank sandboxBank,
-        IMessageBus messageBus,
-        CancellationToken cancellationToken,
-        string username = DefaultUsername)
-    {
-        var publicToken = await sandboxBank.CreatePublicTokenAsync(username, cancellationToken);
-        return Results.Ok(await messageBus.InvokeAsync<ConnectBankResponseDto>(
-            new ConnectBankCommand(publicToken), cancellationToken));
-    }
+        IMessageBus messageBus, CancellationToken cancellationToken, string username = DefaultUsername) =>
+        Results.Ok(await messageBus.InvokeAsync<ConnectBankResponseDto>(
+            new ConnectSandboxBankCommand(username), cancellationToken));
 
     private static async Task<IResult> ExpireAsync(
-        Guid id,
-        IBankConnectionRepository connectionRepository,
-        IAccessTokenProtector accessTokenProtector,
-        ISandboxBank sandboxBank,
-        ICurrentUser currentUser,
-        CancellationToken cancellationToken)
+        Guid id, IMessageBus messageBus, CancellationToken cancellationToken)
     {
-        var connection = Throw.OnNull(
-            await connectionRepository.GetForUserAsync(currentUser.UserId, id, cancellationToken),
-            () => new EntityNotFoundException("Bank connection"));
-
-        await sandboxBank.ExpireLoginAsync(
-            accessTokenProtector.Decrypt(connection.EncryptedAccessToken), cancellationToken);
+        await messageBus.InvokeAsync(new ExpireSandboxLoginCommand(id), cancellationToken);
         return Results.NoContent();
     }
 }

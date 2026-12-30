@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -7,7 +8,6 @@ using FineBank.Infrastructure.OpenBanking.Plaid.Contracts;
 
 namespace FineBank.Infrastructure.OpenBanking.Plaid.Services;
 
-/// <summary>Sends requests to Plaid and turns its errors into exceptions. Never logs request or response bodies.</summary>
 public class PlaidClient(HttpClient httpClient)
 {
     public const string ClientIdHeader = "PLAID-CLIENT-ID";
@@ -21,15 +21,18 @@ public class PlaidClient(HttpClient httpClient)
     };
 
     public async Task<TResponse> PostAsync<TResponse>(string path, object request, CancellationToken cancellationToken)
+        where TResponse : class
     {
         try
         {
             using var response = await httpClient.PostAsJsonAsync(path, request, _jsonOptions, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-                throw await CreateExceptionAsync(response, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
-            return await response.Content.ReadFromJsonAsync<TResponse>(_jsonOptions, cancellationToken)
-                ?? throw new BankDataUnavailableException("EMPTY_RESPONSE");
+            Throw.On(() => !response.IsSuccessStatusCode, () => CreateException(response.StatusCode, body));
+
+            return Throw.OnNull(
+                JsonSerializer.Deserialize<TResponse>(body, _jsonOptions),
+                () => new BankDataUnavailableException("EMPTY_RESPONSE"));
         }
         catch (Exception exception) when (
             exception is HttpRequestException or JsonException
@@ -39,11 +42,9 @@ public class PlaidClient(HttpClient httpClient)
         }
     }
 
-    private static async Task<Exception> CreateExceptionAsync(
-        HttpResponseMessage response, CancellationToken cancellationToken)
+    private static Exception CreateException(HttpStatusCode statusCode, string body)
     {
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        var errorCode = ReadErrorCode(body) ?? $"HTTP_{(int)response.StatusCode}";
+        var errorCode = ReadErrorCode(body) ?? $"HTTP_{(int)statusCode}";
 
         return errorCode switch
         {

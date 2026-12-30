@@ -43,7 +43,6 @@ public class ApiFactory(string connectionString, int accountRequestsPerHour = 10
             services.AddSingleton<IBankDataProvider>(Bank);
             services.AddSingleton<ISandboxBank>(Bank);
 
-            // Several API instances share one database, but each knows only its own fake bank.
             services.Remove(services.Single(x => x.ImplementationType == typeof(BankUpdateScheduler)));
         });
     }

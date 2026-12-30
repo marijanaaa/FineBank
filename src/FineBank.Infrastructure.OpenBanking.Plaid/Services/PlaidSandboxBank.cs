@@ -7,7 +7,6 @@ public class PlaidSandboxBank(PlaidClient client) : ISandboxBank
 {
     private const string FirstPlatypusBank = "ins_109508";
 
-    // The default test user needs exactly this password. The other test users accept any password.
     private const string Password = "pass_good";
 
     public async Task<string> CreatePublicTokenAsync(string username, CancellationToken cancellationToken)

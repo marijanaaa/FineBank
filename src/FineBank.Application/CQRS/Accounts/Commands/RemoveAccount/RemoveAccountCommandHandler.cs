@@ -2,9 +2,12 @@ using FineBank.Application.Identity;
 using FineBank.Application.OpenBanking;
 using FineBank.Domain.Exceptions;
 using FineBank.Domain.Models.Accounts.Repositories;
+using FineBank.Domain.Models.BankConnections;
 using FineBank.Domain.Models.BankConnections.Repositories;
 using FineBank.Domain.Models.Transactions.Repositories;
 using FineBank.Domain.UnitOfWork;
+
+using Microsoft.Extensions.Logging;
 
 namespace FineBank.Application.CQRS.Accounts.Commands.RemoveAccount;
 
@@ -15,7 +18,8 @@ public class RemoveAccountCommandHandler(
     IBankDataProvider bankDataProvider,
     IAccessTokenProtector accessTokenProtector,
     IUnitOfWork unitOfWork,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    ILogger<RemoveAccountCommandHandler> logger)
 {
     public async Task Handle(RemoveAccountCommand command, CancellationToken cancellationToken)
     {
@@ -36,13 +40,25 @@ public class RemoveAccountCommandHandler(
 
                 if (accounts.All(x => x.IsRemoved))
                 {
-                    await bankDataProvider.EndAccessAsync(
-                        accessTokenProtector.Decrypt(connection.EncryptedAccessToken), cancellationToken);
+                    await EndAccessAsync(connection, cancellationToken);
                     connectionRepository.Remove(connection);
                 }
 
                 await unitOfWork.SaveChangesAsync(cancellationToken);
             },
             cancellationToken);
+    }
+
+    private async Task EndAccessAsync(BankConnection connection, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var accessToken = accessTokenProtector.Decrypt(connection.EncryptedAccessToken);
+            await bankDataProvider.EndAccessAsync(accessToken, cancellationToken);
+        }
+        catch (BankAccessLostException)
+        {
+            logger.LogWarning("Bank connection {ConnectionId} was removed without ending its access", connection.Id);
+        }
     }
 }

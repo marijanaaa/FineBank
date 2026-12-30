@@ -36,8 +36,7 @@ public class ConnectBankCommandHandler(
         {
             var bank = await bankDataProvider.GetBankAsync(access.AccessToken, cancellationToken);
             var bankAccounts = await bankDataProvider.GetAccountsAsync(access.AccessToken, cancellationToken);
-            var knownAccounts = await accountRepository.GetByInstitutionIncludingRemovedAsync(
-                currentUser.UserId, bank.InstitutionId, cancellationToken);
+            var knownAccounts = await GetKnownAccountsAsync(bank.InstitutionId, cancellationToken);
 
             var matches = bankAccounts.Select(x => new Match(x, FindKnown(knownAccounts, x))).ToList();
 
@@ -65,6 +64,19 @@ public class ConnectBankCommandHandler(
         {
             logger.LogWarning("Ending an unused bank access failed with {ErrorCode}", exception.ErrorCode);
         }
+    }
+
+    private async Task<IReadOnlyList<Account>> GetKnownAccountsAsync(
+        string institutionId, CancellationToken cancellationToken)
+    {
+        var accounts = await accountRepository.GetByInstitutionIncludingRemovedAsync(
+            currentUser.UserId, institutionId, cancellationToken);
+        var lostConnectionIds = (await connectionRepository.GetAllForUserAsync(currentUser.UserId, cancellationToken))
+            .Where(x => x.Status == BankConnectionStatus.ConnectAgainRequired)
+            .Select(x => x.Id)
+            .ToHashSet();
+
+        return accounts.Where(x => !x.IsRemoved || !lostConnectionIds.Contains(x.BankConnectionId)).ToList();
     }
 
     private static Account? FindKnown(IEnumerable<Account> knownAccounts, BankAccount bankAccount) =>

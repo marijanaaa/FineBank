@@ -9,7 +9,6 @@ namespace FineBank.Infrastructure.OpenBanking.Plaid.Configurations;
 
 public static class PlaidModule
 {
-    // Only the Sandbox may be used, so the address is not configurable.
     private static readonly Uri _sandboxAddress = new("https://sandbox.plaid.com");
 
     public static IServiceCollection AddPlaid(this IServiceCollection services, IConfiguration configuration)

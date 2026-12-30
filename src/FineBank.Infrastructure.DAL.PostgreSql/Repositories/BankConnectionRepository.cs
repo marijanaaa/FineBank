@@ -37,7 +37,7 @@ public class BankConnectionRepository(FineBankDbContext dbContext) : IBankConnec
         Guid? userId, DateTimeOffset updatedBefore, CancellationToken cancellationToken) =>
         await dbContext.BankConnections
             .Where(x => userId == null || x.UserId == userId)
-            .Where(x => x.Status != BankConnectionStatus.ReconnectRequired)
+            .Where(x => x.Status == BankConnectionStatus.Loading || x.Status == BankConnectionStatus.Ready)
             .Where(x => x.HasLastUpdateFailed || x.LastUpdatedAt == null || x.LastUpdatedAt < updatedBefore)
             .Select(x => x.Id)
             .ToListAsync(cancellationToken);

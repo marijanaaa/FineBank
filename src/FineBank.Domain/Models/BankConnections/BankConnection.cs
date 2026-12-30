@@ -36,14 +36,12 @@ public class BankConnection
 
     public string BankName { get; }
 
-    /// <summary>A PNG image in Base64.</summary>
     public string? BankLogo { get; }
 
     public DateTimeOffset ConnectedAt { get; }
 
     public BankConnectionStatus Status { get; private set; } = BankConnectionStatus.Loading;
 
-    /// <summary>Marks how far transactions were read. Empty means that the full history must be read.</summary>
     public string? SyncCursor { get; private set; }
 
     public DateTimeOffset? LastUpdatedAt { get; private set; }
@@ -74,6 +72,12 @@ public class BankConnection
     {
         HasLastUpdateFailed = true;
         Status = BankConnectionStatus.ReconnectRequired;
+    }
+
+    public void RequireConnectingAgain()
+    {
+        HasLastUpdateFailed = true;
+        Status = BankConnectionStatus.ConnectAgainRequired;
     }
 
     public void ReloadHistory()
