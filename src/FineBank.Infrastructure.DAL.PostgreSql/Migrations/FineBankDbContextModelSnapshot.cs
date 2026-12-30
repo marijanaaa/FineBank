@@ -257,6 +257,35 @@ namespace FineBank.Infrastructure.DAL.PostgreSql.Migrations
                     b.ToTable("category_limits", (string)null);
                 });
 
+            modelBuilder.Entity("FineBank.Domain.Models.Goals.GoalProgressEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goal_progress_entries");
+
+                    b.HasIndex("UserId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_goal_progress_entries_user_id_date");
+
+                    b.ToTable("goal_progress_entries", (string)null);
+                });
+
             modelBuilder.Entity("FineBank.Domain.Models.Goals.MonthlyGoal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -457,6 +486,10 @@ namespace FineBank.Infrastructure.DAL.PostgreSql.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("phone_number_confirmed");
 
+                    b.Property<string>("ProfilePictureUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("profile_picture_url");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text")
                         .HasColumnName("security_stamp");
@@ -621,6 +654,16 @@ namespace FineBank.Infrastructure.DAL.PostgreSql.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_category_limits_users_user_id");
+                });
+
+            modelBuilder.Entity("FineBank.Domain.Models.Goals.GoalProgressEntry", b =>
+                {
+                    b.HasOne("FineBank.Infrastructure.DAL.PostgreSql.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_goal_progress_entries_users_user_id");
                 });
 
             modelBuilder.Entity("FineBank.Domain.Models.Goals.MonthlyGoal", b =>

@@ -24,6 +24,11 @@ public class SessionRepository(FineBankDbContext dbContext) : ISessionRepository
     public Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken) =>
         dbContext.Sessions.Where(x => x.UserId == userId).ExecuteDeleteAsync(cancellationToken);
 
+    public Task RemoveAllForUserExceptAsync(Guid userId, Guid exceptSessionId, CancellationToken cancellationToken) =>
+        dbContext.Sessions
+            .Where(x => x.UserId == userId && x.Id != exceptSessionId)
+            .ExecuteDeleteAsync(cancellationToken);
+
     public Task RemoveStartedBeforeAsync(Guid userId, DateTimeOffset startedBefore, CancellationToken cancellationToken) =>
         dbContext.Sessions
             .Where(x => x.UserId == userId && x.StartedAt < startedBefore)

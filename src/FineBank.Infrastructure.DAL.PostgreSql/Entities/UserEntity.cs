@@ -10,5 +10,7 @@ public class UserEntity : IdentityUser<Guid>
 
     public DateTimeOffset TermsAcceptedAt { get; set; }
 
-    public User ToDomain() => new(Id, FullName, Email!);
+    public string? ProfilePictureUrl { get; set; }
+
+    public User ToDomain() => new(Id, FullName, Email!, UserName!, PhoneNumber, ProfilePictureUrl);
 }

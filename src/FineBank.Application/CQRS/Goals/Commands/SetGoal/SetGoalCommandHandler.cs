@@ -7,6 +7,7 @@ namespace FineBank.Application.CQRS.Goals.Commands.SetGoal;
 
 public class SetGoalCommandHandler(
     IMonthlyGoalRepository goalRepository,
+    IGoalProgressRepository goalProgressRepository,
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     TimeProvider timeProvider)
@@ -26,6 +27,12 @@ public class SetGoalCommandHandler(
         {
             goal.Update(command.TargetAmount, command.PresentAmount);
         }
+
+        var progressEntry = await goalProgressRepository.GetForDateAsync(currentUser.UserId, today, cancellationToken);
+        if (progressEntry is null)
+            goalProgressRepository.Add(GoalProgressEntry.Create(currentUser.UserId, today, command.PresentAmount));
+        else
+            progressEntry.Update(command.PresentAmount);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }

@@ -39,7 +39,7 @@ public class LogInCommandHandlerTests
     [Test]
     public async Task Given_CorrectPassword_When_Handled_Then_SavesASessionForTheUser()
     {
-        var user = new User(Guid.NewGuid(), "Ana Smith", "ana@example.com");
+        var user = new User(Guid.NewGuid(), "Ana Smith", "ana@example.com", "ana", null, null);
         _userAccountService.VerifyPasswordAsync(user.Email, "password", Arg.Any<CancellationToken>()).Returns(user);
 
         var result = await _handler.Handle(new LogInCommand(" ana@example.com ", "password", true), CancellationToken.None);

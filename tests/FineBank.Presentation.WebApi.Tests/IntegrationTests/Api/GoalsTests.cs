@@ -148,10 +148,79 @@ public class GoalsTests : ApiTestBase
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
+    [Test]
+    public async Task Given_NoProgressEntries_When_TheSavingsChartIsRequested_Then_EveryElapsedDayIsZero()
+    {
+        var today = DateOnly.FromDateTime(_api.Clock.GetUtcNow().UtcDateTime);
+        var month = new DateOnly(today.Year, today.Month, 1);
+
+        var chart = await GetSavingsChartAsync(month);
+        var points = chart.GetProperty("points").EnumerateArray().ToList();
+
+        Assert.That(points, Has.Count.EqualTo(DateTime.DaysInMonth(month.Year, month.Month)));
+        Assert.That(Decimal(points[0], "currentAmount"), Is.Zero);
+        Assert.That(Decimal(points[today.Day - 1], "currentAmount"), Is.Zero);
+    }
+
+    [Test]
+    public async Task Given_TheGoalIsUpdatedOnTwoDifferentDays_When_ChartRequested_Then_LaterDaysCarryTheNewAmount()
+    {
+        await AdvanceToTheFirstOfNextMonthAsync();
+        var firstDay = DateOnly.FromDateTime(_api.Clock.GetUtcNow().UtcDateTime);
+        await SetGoalAsync(1000, 100);
+        _api.Clock.Advance(TimeSpan.FromDays(5));
+        await _browser.PostAsJsonAsync("/api/auth/login", new { email = Email, password = Password });
+        await SetGoalAsync(1000, 300);
+        var lastDay = DateOnly.FromDateTime(_api.Clock.GetUtcNow().UtcDateTime);
+
+        var chart = await GetSavingsChartAsync(new DateOnly(firstDay.Year, firstDay.Month, 1));
+        var points = chart.GetProperty("points").EnumerateArray().ToList();
+
+        Assert.That(Decimal(points[firstDay.Day - 1], "currentAmount"), Is.EqualTo(100));
+        Assert.That(Decimal(points[lastDay.Day - 1], "currentAmount"), Is.EqualTo(300));
+    }
+
+    [Test]
+    public async Task Given_LastMonthsGoal_When_ThisMonthsChartIsRequested_Then_ThePreviousLineUsesLastMonth()
+    {
+        await AdvanceToTheFirstOfNextMonthAsync();
+        var lastMonthDay = DateOnly.FromDateTime(_api.Clock.GetUtcNow().UtcDateTime);
+        await SetGoalAsync(1000, 500);
+        _api.Clock.Advance(TimeSpan.FromDays(32));
+        await _browser.PostAsJsonAsync("/api/auth/login", new { email = Email, password = Password });
+        var today = DateOnly.FromDateTime(_api.Clock.GetUtcNow().UtcDateTime);
+
+        var chart = await GetSavingsChartAsync(new DateOnly(today.Year, today.Month, 1));
+        var points = chart.GetProperty("points").EnumerateArray().ToList();
+
+        Assert.That(Decimal(points[lastMonthDay.Day - 1], "previousAmount"), Is.EqualTo(500));
+    }
+
+    [Test]
+    public async Task Given_AMonthThatIsNotTheFirstDay_When_ChartRequested_Then_ReturnsBadRequest()
+    {
+        var response = await _browser.GetAsync("/api/goals/savings-chart?month=2026-03-15");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
     private Task<HttpResponseMessage> SetGoalAsync(decimal target, decimal present) =>
         _browser.PatchAsJsonAsync("/api/goals", new { targetAmount = target, presentAmount = present });
 
     private Task<JsonElement> GetAsync(string path) => _browser.GetFromJsonAsync<JsonElement>(path);
+
+    private Task<JsonElement> GetSavingsChartAsync(DateOnly month) =>
+        GetAsync($"/api/goals/savings-chart?month={month:yyyy-MM-dd}");
+
+    // Lands the fake clock on day 1 of a month, so later day-count arithmetic in a test
+    // never risks rolling into a different month depending on what day the suite runs on.
+    private async Task AdvanceToTheFirstOfNextMonthAsync()
+    {
+        var today = DateOnly.FromDateTime(_api.Clock.GetUtcNow().UtcDateTime);
+        var firstOfNextMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
+        _api.Clock.Advance(TimeSpan.FromDays(firstOfNextMonth.DayNumber - today.DayNumber));
+        await _browser.PostAsJsonAsync("/api/auth/login", new { email = Email, password = Password });
+    }
 
     private static decimal Decimal(JsonElement element, string property) => element.GetProperty(property).GetDecimal();
 }

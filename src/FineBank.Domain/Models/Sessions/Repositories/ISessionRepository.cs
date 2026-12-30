@@ -12,5 +12,7 @@ public interface ISessionRepository
 
     Task RemoveAllForUserAsync(Guid userId, CancellationToken cancellationToken);
 
+    Task RemoveAllForUserExceptAsync(Guid userId, Guid exceptSessionId, CancellationToken cancellationToken);
+
     Task RemoveStartedBeforeAsync(Guid userId, DateTimeOffset startedBefore, CancellationToken cancellationToken);
 }

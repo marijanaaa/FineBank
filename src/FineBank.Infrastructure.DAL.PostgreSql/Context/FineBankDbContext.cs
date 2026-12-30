@@ -27,6 +27,8 @@ public class FineBankDbContext(DbContextOptions<FineBankDbContext> options)
 
     public DbSet<CategoryLimit> CategoryLimits => Set<CategoryLimit>();
 
+    public DbSet<GoalProgressEntry> GoalProgressEntries => Set<GoalProgressEntry>();
+
     public DbSet<Bill> Bills => Set<Bill>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -37,6 +39,7 @@ public class FineBankDbContext(DbContextOptions<FineBankDbContext> options)
         {
             user.ToTable("users");
             user.Property(x => x.FullName).HasMaxLength(100);
+            user.Property(x => x.ProfilePictureUrl);
 
             user.HasIndex(x => x.NormalizedEmail).IsUnique();
         });
@@ -135,6 +138,18 @@ public class FineBankDbContext(DbContextOptions<FineBankDbContext> options)
             limit.Property(x => x.Amount).HasPrecision(18, 2);
             limit.HasIndex(x => new { x.UserId, x.Category }).IsUnique();
             limit.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<GoalProgressEntry>(entry =>
+        {
+            entry.ToTable("goal_progress_entries");
+            entry.HasKey(x => x.Id);
+            entry.Property(x => x.Id).ValueGeneratedNever();
+            entry.Property(x => x.UserId);
+            entry.Property(x => x.Date);
+            entry.Property(x => x.Amount).HasPrecision(18, 2);
+            entry.HasIndex(x => new { x.UserId, x.Date }).IsUnique();
+            entry.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Bill>(bill =>

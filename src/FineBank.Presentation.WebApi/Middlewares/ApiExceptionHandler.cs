@@ -24,7 +24,7 @@ public class ApiExceptionHandler(IProblemDetailsService problemDetailsService) :
             EntityNotFoundException => Create(StatusCodes.Status404NotFound, exception),
             BankReconnectRequiredException or BankAccessLostException => Create(StatusCodes.Status409Conflict, exception),
             BankDataUnavailableException => Create(StatusCodes.Status502BadGateway, exception),
-            EmailAlreadyRegisteredException => Create(StatusCodes.Status409Conflict, exception),
+            EmailAlreadyRegisteredException or UsernameAlreadyTakenException => Create(StatusCodes.Status409Conflict, exception),
             DomainException => Create(StatusCodes.Status400BadRequest, exception),
             _ => null
         };

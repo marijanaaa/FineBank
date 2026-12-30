@@ -60,6 +60,7 @@ public static class DalModule
         services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<IMonthlyGoalRepository, MonthlyGoalRepository>();
         services.AddScoped<ICategoryLimitRepository, CategoryLimitRepository>();
+        services.AddScoped<IGoalProgressRepository, GoalProgressRepository>();
         services.AddScoped<IBillRepository, BillRepository>();
         services.AddSingleton<IAccessTokenProtector, AccessTokenProtector>();
 

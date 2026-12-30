@@ -74,6 +74,57 @@ public class UserAccountService(UserManager<UserEntity> userManager) : IUserAcco
         return user.ToDomain();
     }
 
+    public async Task<User> UpdateProfileAsync(
+        Guid userId, string fullName, string username, string? phoneNumber, CancellationToken cancellationToken)
+    {
+        var user = Throw.OnNull(await userManager.FindByIdAsync(userId.ToString()), () => new EntityNotFoundException("User"));
+
+        user.FullName = fullName;
+        user.PhoneNumber = phoneNumber;
+
+        IdentityResult result;
+        try
+        {
+            result = await userManager.SetUserNameAsync(user, username);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            result = IdentityResult.Failed(userManager.ErrorDescriber.DuplicateUserName(username));
+        }
+
+        Throw.On(
+            () => result.Errors.Any(x => x.Code is nameof(IdentityErrorDescriber.DuplicateUserName)),
+            () => new UsernameAlreadyTakenException());
+
+        EnsureSucceeded(result);
+        return user.ToDomain();
+    }
+
+    public async Task<User> UpdateProfilePictureAsync(
+        Guid userId, string? profilePictureUrl, CancellationToken cancellationToken)
+    {
+        var user = Throw.OnNull(await userManager.FindByIdAsync(userId.ToString()), () => new EntityNotFoundException("User"));
+
+        user.ProfilePictureUrl = profilePictureUrl;
+        EnsureSucceeded(await userManager.UpdateAsync(user));
+
+        return user.ToDomain();
+    }
+
+    public async Task ChangePasswordAsync(
+        Guid userId, string oldPassword, string newPassword, CancellationToken cancellationToken)
+    {
+        var user = Throw.OnNull(await userManager.FindByIdAsync(userId.ToString()), () => new EntityNotFoundException("User"));
+
+        var result = await userManager.ChangePasswordAsync(user, oldPassword, newPassword);
+        Throw.On(
+            () => result.Errors.Any(x => x.Code is nameof(IdentityErrorDescriber.PasswordMismatch)),
+            () => new IncorrectPasswordException());
+
+        EnsureSucceeded(result);
+    }
+
     public async Task<(string Email, string Token)?> CreatePasswordResetTokenAsync(
         string email, CancellationToken cancellationToken)
     {
