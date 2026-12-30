@@ -1,3 +1,5 @@
+using FineBank.Domain.Models.Expenses;
+
 namespace FineBank.Domain.Models.Transactions.Repositories;
 
 public interface ITransactionRepository
@@ -14,6 +16,14 @@ public interface ITransactionRepository
         TransactionPosition? after,
         int limit,
         CancellationToken cancellationToken);
+
+    Task<DateOnly?> GetFirstDateAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Transaction>> GetExpensesAsync(
+        Guid userId, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<DailyExpense>> GetDailyExpensesAsync(
+        Guid userId, DateOnly from, DateOnly to, CancellationToken cancellationToken);
 
     Task RemoveByProviderIdsAsync(
         Guid bankConnectionId, IReadOnlyCollection<string> providerTransactionIds, CancellationToken cancellationToken);

@@ -1,3 +1,5 @@
+using FineBank.Domain.Models.Accounts;
+using FineBank.Domain.Models.Expenses;
 using FineBank.Domain.Models.Transactions;
 using FineBank.Domain.Models.Transactions.Repositories;
 using FineBank.Infrastructure.DAL.PostgreSql.Context;
@@ -33,8 +35,7 @@ public class TransactionRepository(FineBankDbContext dbContext) : ITransactionRe
         {
             TransactionFilter.Revenue => transactions.Where(
                 x => x.Amount < 0 && x.Category != TransactionCategory.Transfer),
-            TransactionFilter.Expenses => transactions.Where(
-                x => x.Amount > 0 && x.Category != TransactionCategory.Transfer),
+            TransactionFilter.Expenses => OnlyExpenses(transactions),
             _ => transactions
         };
 
@@ -48,6 +49,22 @@ public class TransactionRepository(FineBankDbContext dbContext) : ITransactionRe
             .Take(limit)
             .ToListAsync(cancellationToken);
     }
+
+    public Task<DateOnly?> GetFirstDateAsync(Guid userId, CancellationToken cancellationToken) =>
+        dbContext.Transactions
+            .Where(x => x.UserId == userId)
+            .MinAsync(x => (DateOnly?)x.Date, cancellationToken);
+
+    public async Task<IReadOnlyList<Transaction>> GetExpensesAsync(
+        Guid userId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        await ExpensesBetween(userId, from, to).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<DailyExpense>> GetDailyExpensesAsync(
+        Guid userId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        await ExpensesBetween(userId, from, to)
+            .GroupBy(x => x.Date)
+            .Select(x => new DailyExpense(x.Key, x.Sum(t => t.Amount)))
+            .ToListAsync(cancellationToken);
 
     public Task RemoveByProviderIdsAsync(
         Guid bankConnectionId, IReadOnlyCollection<string> providerTransactionIds, CancellationToken cancellationToken) =>
@@ -63,6 +80,13 @@ public class TransactionRepository(FineBankDbContext dbContext) : ITransactionRe
 
     public Task RemoveAllForAccountAsync(Guid accountId, CancellationToken cancellationToken) =>
         dbContext.Transactions.Where(x => x.AccountId == accountId).ExecuteDeleteAsync(cancellationToken);
+
+    private static IQueryable<Transaction> OnlyExpenses(IQueryable<Transaction> transactions) =>
+        transactions.Where(x => x.Amount > 0 && x.Category != TransactionCategory.Transfer);
+
+    private IQueryable<Transaction> ExpensesBetween(Guid userId, DateOnly from, DateOnly to) =>
+        OnlyExpenses(dbContext.Transactions.AsNoTracking())
+            .Where(x => x.UserId == userId && x.Date >= from && x.Date <= to && x.Currency == TotalBalance.Currency);
 
     private IQueryable<Transaction> InConnection(Guid bankConnectionId) =>
         dbContext.Transactions.Where(x => dbContext.Accounts

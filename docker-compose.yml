@@ -24,6 +24,15 @@ services:
       - ./certs:/certs:ro
       - api-keys:/keys
 
+  client:
+    build: ../FineBank-Client
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ../FineBank-Client/certs:/certs:ro
+
   postgres:
     image: postgres:17-alpine
     environment:

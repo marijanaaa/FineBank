@@ -2,7 +2,7 @@
 
 FineBank is a learning project: a web app that shows a user's bank accounts, transactions, bills, expenses and savings goals in one place. It uses US dollars and test data from the Plaid Sandbox only. It only reads bank data and never moves money.
 
-This repository currently contains the **backend API**. The frontend will be added later.
+This repository currently contains the **backend API**. The web app is in the [FineBank-Client](https://github.com/marijanaaa/FineBank-Client) repository.
 
 ## What works now
 
@@ -11,9 +11,10 @@ This repository currently contains the **backend API**. The frontend will be add
 - Login blocked for 15 minutes after 5 failed attempts
 - Connecting, reconnecting and removing banks through the Plaid Sandbox
 - Accounts with the total balance, and transactions with filters
+- Spending by week, month and category, compared with the previous period
 - Bank data updates at login (if older than 6 hours) and in the background
 
-Next: spending charts and bills.
+Next: goals and bills.
 
 ## Technology
 
@@ -57,14 +58,23 @@ You need Docker and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotn
    dotnet dev-certs https --trust -ep certs/finebank.pfx -p <CERTIFICATE_PASSWORD>
    ```
 
-3. Start everything:
+3. Clone [FineBank-Client](https://github.com/marijanaaa/FineBank-Client) into the folder next to this one, and create its certificate files there:
+
+   ```bash
+   dotnet dev-certs https -ep certs/localhost.pem --format Pem --no-password
+   ```
+
+4. In this folder, start everything:
 
    ```bash
    docker compose up --build
    ```
 
+To start only the API, its database and the mailbox, use `docker compose up --build api`.
+
 | Address | What it is |
 | --- | --- |
+| https://localhost:5173 | Web app |
 | https://localhost:7443/swagger | API documentation, where you can try the endpoints |
 | http://localhost:8025 | Test mailbox with all emails that FineBank sends |
 | localhost:5434 | PostgreSQL (database and user: `finebank`) |
@@ -96,13 +106,13 @@ The token follows the same rules as a login in the app: it stops working after 1
 
 ## Connect a test bank
 
-There is no frontend yet, so Swagger has two extra endpoints that replace the Plaid Link window. They exist only where Swagger is turned on.
+Swagger has two extra endpoints that replace the Plaid Link window, so a test bank can be connected without the web app. They exist only where Swagger is turned on.
 
 1. Log in with Swagger.
 2. Call `POST /api/dev/bank-connections`. The username chooses the test data: `user_transactions_dynamic` has 6 months of realistic transactions, `user_good` has 2 years and also investment accounts.
 3. Call `GET /api/bank-connections` until the status is `Ready`, then `GET /api/accounts` and `GET /api/transactions`.
 
-`POST /api/dev/bank-connections/{id}/expire` followed by `POST /api/bank-connections/{id}/sync` shows what happens when bank access expires. Finishing a reconnect needs Plaid Link, so it can be tried only with a frontend.
+`POST /api/dev/bank-connections/{id}/expire` followed by `POST /api/bank-connections/{id}/sync` shows what happens when bank access expires. Finishing a reconnect needs Plaid Link, so it can be tried only in the web app.
 
 ## Connect a frontend
 
