@@ -12,7 +12,11 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace FineBank.Presentation.WebApi.Tests.IntegrationTests;
 
-public class ApiFactory(string connectionString, int accountRequestsPerHour = 10_000, bool isSwaggerEnabled = false)
+public class ApiFactory(
+    string connectionString,
+    int accountRequestsPerHour = 10_000,
+    int loginAttemptsPerFiveMinutes = 10_000,
+    bool isSwaggerEnabled = false)
     : WebApplicationFactory<Program>
 {
     public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
@@ -33,6 +37,7 @@ public class ApiFactory(string connectionString, int accountRequestsPerHour = 10
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:FineBank", connectionString);
         builder.UseSetting("RateLimits:AccountRequestsPerHour", accountRequestsPerHour.ToString());
+        builder.UseSetting("RateLimits:LoginAttemptsPerFiveMinutes", loginAttemptsPerFiveMinutes.ToString());
         builder.UseSetting("Swagger:Enabled", isSwaggerEnabled.ToString());
         builder.UseSetting("Plaid:ClientId", "test");
         builder.UseSetting("Plaid:Secret", "test");

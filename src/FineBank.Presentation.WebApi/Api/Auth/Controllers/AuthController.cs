@@ -34,6 +34,7 @@ public class AuthController(IMessageBus messageBus) : ControllerBase
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingExtensions.LoginAttemptsPolicy)]
     [ProducesResponseType<UserResponseDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> LogIn(LogInRequestDto request, CancellationToken cancellationToken)

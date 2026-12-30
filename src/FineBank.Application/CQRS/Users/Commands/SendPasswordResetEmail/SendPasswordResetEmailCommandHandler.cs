@@ -14,16 +14,17 @@ public class SendPasswordResetEmailCommandHandler(
 {
     public async Task Handle(SendPasswordResetEmailCommand command, CancellationToken cancellationToken)
     {
-        var token = await userAccountService.CreatePasswordResetTokenAsync(command.Email, cancellationToken);
-        if (token is null || !emailLimiter.TryAcquire(command.Email))
+        var result = await userAccountService.CreatePasswordResetTokenAsync(command.Email, cancellationToken);
+        if (result is null || !emailLimiter.TryAcquire(result.Value.Email))
             return;
 
+        var (email, token) = result.Value;
         var link = $"{frontendOptions.Value.BaseUrl.TrimEnd('/')}/reset-password"
-            + $"#email={Uri.EscapeDataString(command.Email)}&token={Uri.EscapeDataString(token)}";
+            + $"#email={Uri.EscapeDataString(email)}&token={Uri.EscapeDataString(token)}";
 
         await emailSender.SendAsync(
             new EmailMessage(
-                command.Email,
+                email,
                 "Reset your FineBank password",
                 $"""
                 You asked to reset your FineBank password. Open this link to choose a new one:

@@ -11,6 +11,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: https://+:8443
+      Swagger__Enabled: "true"
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/finebank.pfx
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${CERTIFICATE_PASSWORD:?Set it in .env}
       ConnectionStrings__FineBank: Host=postgres;Database=finebank;Username=finebank;Password=${POSTGRES_PASSWORD:?Set it in .env};GSS Encryption Mode=Disable

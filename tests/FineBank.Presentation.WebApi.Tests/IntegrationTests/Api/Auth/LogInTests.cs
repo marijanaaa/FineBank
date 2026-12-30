@@ -62,6 +62,38 @@ public class LogInTests : ApiTestBase
     }
 
     [Test]
+    public async Task Given_RequestLimitReached_When_LoginIsCalledFromManyAccounts_Then_ReturnsTooManyRequests()
+    {
+        await using var api = new ApiFactory(TestDatabase.ConnectionString, loginAttemptsPerFiveMinutes: 1);
+        using var browser = api.CreateBrowser();
+        await browser.PostAsJsonAsync("/api/auth/login", new { email = "first@example.com", password = "wrong" });
+
+        var response = await browser.PostAsJsonAsync(
+            "/api/auth/login", new { email = "second@example.com", password = "wrong" });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
+    }
+
+    [Test]
+    public async Task Given_DifferentForwardedAddresses_When_LoginIsCalledFromBoth_Then_EachHasItsOwnLimit()
+    {
+        await using var api = new ApiFactory(TestDatabase.ConnectionString, loginAttemptsPerFiveMinutes: 1);
+        using var first = api.CreateBrowser();
+        first.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.1");
+        using var second = api.CreateBrowser();
+        second.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.2");
+        await first.PostAsJsonAsync("/api/auth/login", new { email = "a@example.com", password = "wrong" });
+
+        var blockedOnFirst = await first.PostAsJsonAsync(
+            "/api/auth/login", new { email = "b@example.com", password = "wrong" });
+        var allowedOnSecond = await second.PostAsJsonAsync(
+            "/api/auth/login", new { email = "c@example.com", password = "wrong" });
+
+        Assert.That(blockedOnFirst.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
+        Assert.That(allowedOnSecond.StatusCode, Is.Not.EqualTo(HttpStatusCode.TooManyRequests));
+    }
+
+    [Test]
     public async Task Given_RequestFromAnotherWebsite_When_LoginIsCalled_Then_ItIsForbidden()
     {
         await GivenRegisteredUserAsync();

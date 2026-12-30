@@ -102,7 +102,9 @@ The API updates the database structure when it starts.
 2. Click **Authorize**, enter the email address as `username` and the password, and click **Authorize** again.
 3. Swagger now sends the token with every call, so all endpoints work.
 
-The token follows the same rules as a login in the app: it stops working after 15 minutes without activity or after `POST /api/auth/logout`. It works only where Swagger is turned on (`Swagger:Enabled` in `appsettings.json`). The web app uses a secure cookie instead.
+The token follows the same rules as a login in the app: it stops working after 15 minutes without activity or after `POST /api/auth/logout`. It works only where Swagger is turned on (`Swagger:Enabled` in `appsettings.json`, off by default). The web app uses a secure cookie instead.
+
+Swagger is off by default so it never ships on by accident. `docker compose up` turns it on through `Swagger__Enabled` in `docker-compose.yml`; running without Docker needs `"Swagger": { "Enabled": true }` in `appsettings.json`.
 
 ## Connect a test bank
 

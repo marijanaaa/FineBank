@@ -74,10 +74,14 @@ public class UserAccountService(UserManager<UserEntity> userManager) : IUserAcco
         return user.ToDomain();
     }
 
-    public async Task<string?> CreatePasswordResetTokenAsync(string email, CancellationToken cancellationToken)
+    public async Task<(string Email, string Token)?> CreatePasswordResetTokenAsync(
+        string email, CancellationToken cancellationToken)
     {
         var user = await userManager.FindByEmailAsync(email);
-        return user is null ? null : await userManager.GeneratePasswordResetTokenAsync(user);
+        if (user is null)
+            return null;
+
+        return (user.Email!, await userManager.GeneratePasswordResetTokenAsync(user));
     }
 
     public async Task<Guid?> ResetPasswordAsync(

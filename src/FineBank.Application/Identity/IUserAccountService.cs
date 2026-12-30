@@ -15,7 +15,7 @@ public interface IUserAccountService
 
     Task<User?> VerifyPasswordAsync(string email, string password, CancellationToken cancellationToken);
 
-    Task<string?> CreatePasswordResetTokenAsync(string email, CancellationToken cancellationToken);
+    Task<(string Email, string Token)?> CreatePasswordResetTokenAsync(string email, CancellationToken cancellationToken);
 
     Task<Guid?> ResetPasswordAsync(string email, string token, string newPassword, CancellationToken cancellationToken);
 }

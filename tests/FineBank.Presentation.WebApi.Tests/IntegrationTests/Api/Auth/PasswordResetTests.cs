@@ -67,6 +67,20 @@ public class PasswordResetTests : ApiTestBase
     }
 
     [Test]
+    public async Task Given_ALookAlikeOfARegisteredEmail_When_ForgotPasswordIsCalled_Then_SendsToTheRealStoredAddress()
+    {
+        await GivenRegisteredUserAsync();
+        var lookAlikeEmail = Email.Replace("user-", "u\u017Fer-"); // uppercases to the same letter as 's'
+        var sentBefore = Api.Emails.SentTo(Email).Count;
+
+        (await Browser.PostAsJsonAsync("/api/auth/forgot-password", new { email = lookAlikeEmail }))
+            .EnsureSuccessStatusCode();
+
+        Assert.That(() => Api.Emails.SentTo(Email).Count, Is.EqualTo(sentBefore + 1).After(5000, 20));
+        Assert.That(Api.Emails.SentTo(lookAlikeEmail), Is.Empty);
+    }
+
+    [Test]
     public async Task Given_UnknownEmail_When_ForgotPasswordIsCalled_Then_ReturnsTheSameResponse()
     {
         await GivenRegisteredUserAsync();

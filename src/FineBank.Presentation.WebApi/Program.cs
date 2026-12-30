@@ -14,6 +14,7 @@ using FineBank.Presentation.WebApi.OpenApi;
 using JasperFx.CodeGeneration.Model;
 
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 
 using Wolverine;
 using Wolverine.FluentValidation;
@@ -50,6 +51,12 @@ builder.Services.AddSwagger();
 
 var app = builder.Build();
 
+var forwardedHeadersOptions = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor };
+forwardedHeadersOptions.KnownIPNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
+
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

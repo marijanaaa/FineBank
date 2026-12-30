@@ -69,6 +69,22 @@ public class SendPasswordResetEmailCommandHandlerTests
         await _emailSender.DidNotReceiveWithAnyArgs().SendAsync(default!, default);
     }
 
+    [Test]
+    public async Task Given_TypedEmailResolvesToADifferentStoredAddress_When_Handled_Then_SendsToTheStoredAddress()
+    {
+        const string typedEmail = "u\u017Fer@example.com"; // a look-alike of a real, differently-spelled address
+        const string storedEmail = "user@example.com";
+        _userAccountService.CreatePasswordResetTokenAsync(typedEmail, Arg.Any<CancellationToken>())
+            .Returns(((string, string)?)(storedEmail, "token"));
+        _emailLimiter.TryAcquire(storedEmail).Returns(true);
+
+        await _handler.Handle(new SendPasswordResetEmailCommand(typedEmail), CancellationToken.None);
+
+        await _emailSender.Received(1).SendAsync(
+            Arg.Is<EmailMessage>(x => x.To == storedEmail), Arg.Any<CancellationToken>());
+    }
+
     private void GivenToken(string? token) =>
-        _userAccountService.CreatePasswordResetTokenAsync(Email, Arg.Any<CancellationToken>()).Returns(token);
+        _userAccountService.CreatePasswordResetTokenAsync(Email, Arg.Any<CancellationToken>())
+            .Returns(token is null ? ((string, string)?)null : (Email, token));
 }
