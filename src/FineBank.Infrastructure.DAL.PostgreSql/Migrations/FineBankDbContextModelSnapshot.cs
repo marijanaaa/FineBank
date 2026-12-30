@@ -161,6 +161,71 @@ namespace FineBank.Infrastructure.DAL.PostgreSql.Migrations
                     b.ToTable("bank_connections", (string)null);
                 });
 
+            modelBuilder.Entity("FineBank.Domain.Models.Goals.CategoryLimit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("category");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_category_limits");
+
+                    b.HasIndex("UserId", "Category")
+                        .IsUnique()
+                        .HasDatabaseName("ix_category_limits_user_id_category");
+
+                    b.ToTable("category_limits", (string)null);
+                });
+
+            modelBuilder.Entity("FineBank.Domain.Models.Goals.MonthlyGoal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<decimal>("PresentAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("present_amount");
+
+                    b.Property<decimal>("TargetAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("target_amount");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_monthly_goals");
+
+                    b.HasIndex("UserId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("ix_monthly_goals_user_id_month");
+
+                    b.ToTable("monthly_goals", (string)null);
+                });
+
             modelBuilder.Entity("FineBank.Domain.Models.Sessions.Session", b =>
                 {
                     b.Property<Guid>("Id")
@@ -464,6 +529,26 @@ namespace FineBank.Infrastructure.DAL.PostgreSql.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_bank_connections_users_user_id");
+                });
+
+            modelBuilder.Entity("FineBank.Domain.Models.Goals.CategoryLimit", b =>
+                {
+                    b.HasOne("FineBank.Infrastructure.DAL.PostgreSql.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_category_limits_users_user_id");
+                });
+
+            modelBuilder.Entity("FineBank.Domain.Models.Goals.MonthlyGoal", b =>
+                {
+                    b.HasOne("FineBank.Infrastructure.DAL.PostgreSql.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_monthly_goals_users_user_id");
                 });
 
             modelBuilder.Entity("FineBank.Domain.Models.Sessions.Session", b =>

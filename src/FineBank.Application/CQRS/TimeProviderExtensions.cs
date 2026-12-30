@@ -1,4 +1,4 @@
-namespace FineBank.Application.CQRS.Expenses.Queries;
+namespace FineBank.Application.CQRS;
 
 public static class TimeProviderExtensions
 {

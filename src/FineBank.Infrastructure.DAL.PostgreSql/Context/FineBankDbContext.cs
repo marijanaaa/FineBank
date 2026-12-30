@@ -1,5 +1,6 @@
 using FineBank.Domain.Models.Accounts;
 using FineBank.Domain.Models.BankConnections;
+using FineBank.Domain.Models.Goals;
 using FineBank.Domain.Models.Sessions;
 using FineBank.Domain.Models.Transactions;
 using FineBank.Infrastructure.DAL.PostgreSql.Entities;
@@ -20,6 +21,10 @@ public class FineBankDbContext(DbContextOptions<FineBankDbContext> options)
     public DbSet<Account> Accounts => Set<Account>();
 
     public DbSet<Transaction> Transactions => Set<Transaction>();
+
+    public DbSet<MonthlyGoal> MonthlyGoals => Set<MonthlyGoal>();
+
+    public DbSet<CategoryLimit> CategoryLimits => Set<CategoryLimit>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -102,6 +107,31 @@ public class FineBankDbContext(DbContextOptions<FineBankDbContext> options)
             transaction.HasIndex(x => new { x.AccountId, x.Date, x.Id }).IsDescending(false, true, true);
             transaction.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             transaction.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<MonthlyGoal>(goal =>
+        {
+            goal.ToTable("monthly_goals");
+            goal.HasKey(x => x.Id);
+            goal.Property(x => x.Id).ValueGeneratedNever();
+            goal.Property(x => x.UserId);
+            goal.Property(x => x.Month);
+            goal.Property(x => x.TargetAmount).HasPrecision(18, 2);
+            goal.Property(x => x.PresentAmount).HasPrecision(18, 2);
+            goal.HasIndex(x => new { x.UserId, x.Month }).IsUnique();
+            goal.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<CategoryLimit>(limit =>
+        {
+            limit.ToTable("category_limits");
+            limit.HasKey(x => x.Id);
+            limit.Property(x => x.Id).ValueGeneratedNever();
+            limit.Property(x => x.UserId);
+            limit.Property(x => x.Category).HasConversion<string>().HasMaxLength(30);
+            limit.Property(x => x.Amount).HasPrecision(18, 2);
+            limit.HasIndex(x => new { x.UserId, x.Category }).IsUnique();
+            limit.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

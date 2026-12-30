@@ -10,16 +10,6 @@ public record CategoryExpenses(
 {
     private const int LatestTransactionCount = 2;
 
-    private static readonly TransactionCategory[] _categories =
-    [
-        TransactionCategory.Housing,
-        TransactionCategory.Food,
-        TransactionCategory.Transportation,
-        TransactionCategory.Entertainment,
-        TransactionCategory.Shopping,
-        TransactionCategory.Others
-    ];
-
     public static DateOnly GetFirstDate(DateOnly today) => GetMonthStart(today).AddMonths(-1);
 
     public static IReadOnlyList<CategoryExpenses> Calculate(DateOnly today, IEnumerable<Transaction> expenses)
@@ -28,7 +18,7 @@ public record CategoryExpenses(
         var sameDayLastMonth = today.AddMonths(-1);
         var expensesByCategory = expenses.ToLookup(x => GetExpenseCategory(x.Category));
 
-        return _categories.Select(Create).ToList();
+        return SpendingCategories.All.Select(Create).ToList();
 
         CategoryExpenses Create(TransactionCategory category)
         {
@@ -47,7 +37,7 @@ public record CategoryExpenses(
     }
 
     private static TransactionCategory GetExpenseCategory(TransactionCategory category) =>
-        _categories.Contains(category) ? category : TransactionCategory.Others;
+        SpendingCategories.All.Contains(category) ? category : TransactionCategory.Others;
 
     private static decimal? GetChangePercentage(decimal amount, decimal previousAmount) =>
         previousAmount == 0
