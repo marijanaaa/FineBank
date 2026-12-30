@@ -1,5 +1,6 @@
 using FineBank.Domain.Models.Accounts;
 using FineBank.Domain.Models.BankConnections;
+using FineBank.Domain.Models.Bills;
 using FineBank.Domain.Models.Goals;
 using FineBank.Domain.Models.Sessions;
 using FineBank.Domain.Models.Transactions;
@@ -25,6 +26,8 @@ public class FineBankDbContext(DbContextOptions<FineBankDbContext> options)
     public DbSet<MonthlyGoal> MonthlyGoals => Set<MonthlyGoal>();
 
     public DbSet<CategoryLimit> CategoryLimits => Set<CategoryLimit>();
+
+    public DbSet<Bill> Bills => Set<Bill>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -132,6 +135,22 @@ public class FineBankDbContext(DbContextOptions<FineBankDbContext> options)
             limit.Property(x => x.Amount).HasPrecision(18, 2);
             limit.HasIndex(x => new { x.UserId, x.Category }).IsUnique();
             limit.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<Bill>(bill =>
+        {
+            bill.ToTable("bills");
+            bill.HasKey(x => x.Id);
+            bill.Property(x => x.Id).ValueGeneratedNever();
+            bill.Property(x => x.UserId);
+            bill.Property(x => x.AccountId);
+            bill.Property(x => x.Name).HasMaxLength(200);
+            bill.Property(x => x.Frequency).HasConversion<string>().HasMaxLength(30);
+            bill.Property(x => x.Amount).HasPrecision(18, 2);
+            bill.Property(x => x.LatestProviderTransactionId);
+            bill.HasIndex(x => new { x.AccountId, x.ProviderStreamId }).IsUnique();
+            bill.HasOne<UserEntity>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            bill.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

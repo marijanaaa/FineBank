@@ -9,6 +9,9 @@ public interface ITransactionRepository
     Task<IReadOnlyList<Transaction>> GetByProviderIdsAsync(
         IReadOnlyCollection<string> providerTransactionIds, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<Transaction>> SearchAsync(
+        Guid userId, string query, int limit, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Transaction>> GetPageAsync(
         Guid userId,
         Guid? accountId,

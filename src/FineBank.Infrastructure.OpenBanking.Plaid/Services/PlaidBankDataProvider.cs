@@ -86,6 +86,17 @@ public class PlaidBankDataProvider(PlaidClient client) : IBankDataProvider
         }
     }
 
+    public async Task<IReadOnlyList<BankRecurringOutflow>> GetRecurringOutflowsAsync(
+        string accessToken, CancellationToken cancellationToken)
+    {
+        var response = await client.PostAsync<PlaidRecurringTransactionsResponse>(
+            "/transactions/recurring/get", new { AccessToken = accessToken }, cancellationToken);
+        return response.OutflowStreams
+            .Where(x => x.IsActive && x.PredictedNextDate.HasValue)
+            .Select(PlaidMapper.ToBankRecurringOutflow)
+            .ToList();
+    }
+
     public async Task EndAccessAsync(string accessToken, CancellationToken cancellationToken)
     {
         try

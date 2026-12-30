@@ -13,5 +13,8 @@ public interface IBankDataProvider
     Task<BankTransactionChanges> GetTransactionChangesAsync(
         string accessToken, string? cursor, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<BankRecurringOutflow>> GetRecurringOutflowsAsync(
+        string accessToken, CancellationToken cancellationToken);
+
     Task EndAccessAsync(string accessToken, CancellationToken cancellationToken);
 }

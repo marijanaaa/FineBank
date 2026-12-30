@@ -2,6 +2,7 @@ using FineBank.Application.Identity;
 using FineBank.Application.OpenBanking;
 using FineBank.Domain.Models.Accounts.Repositories;
 using FineBank.Domain.Models.BankConnections.Repositories;
+using FineBank.Domain.Models.Bills.Repositories;
 using FineBank.Domain.Models.Goals.Repositories;
 using FineBank.Domain.Models.Sessions.Repositories;
 using FineBank.Domain.Models.Transactions.Repositories;
@@ -59,6 +60,7 @@ public static class DalModule
         services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<IMonthlyGoalRepository, MonthlyGoalRepository>();
         services.AddScoped<ICategoryLimitRepository, CategoryLimitRepository>();
+        services.AddScoped<IBillRepository, BillRepository>();
         services.AddSingleton<IAccessTokenProtector, AccessTokenProtector>();
 
         return services;

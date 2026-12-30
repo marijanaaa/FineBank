@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using FineBank.Application.OpenBanking;
 using FineBank.Domain.Exceptions;
 using FineBank.Domain.Models.Accounts;
+using FineBank.Domain.Models.Bills;
 using FineBank.Domain.Models.Transactions;
 
 namespace FineBank.Presentation.WebApi.Tests.IntegrationTests;
@@ -41,6 +42,10 @@ public class FakeBank : IBankDataProvider, ISandboxBank
     public Task<BankTransactionChanges> GetTransactionChangesAsync(
         string accessToken, string? cursor, CancellationToken cancellationToken) =>
         Task.FromResult(Get(accessToken).GetChanges(cursor));
+
+    public Task<IReadOnlyList<BankRecurringOutflow>> GetRecurringOutflowsAsync(
+        string accessToken, CancellationToken cancellationToken) =>
+        Task.FromResult(Get(accessToken).RecurringOutflows);
 
     public Task EndAccessAsync(string accessToken, CancellationToken cancellationToken)
     {
@@ -92,10 +97,11 @@ public class FakeBank : IBankDataProvider, ISandboxBank
             TransactionCategory category = TransactionCategory.Food,
             bool isPending = false,
             string? replacesPending = null,
-            BankAccount? account = null)
+            BankAccount? account = null,
+            string? logoUrl = null)
         {
             var details = new TransactionDetails(
-                Unique(id), DateOnly.Parse(date), id, null, null, amount, "USD", category, isPending);
+                Unique(id), DateOnly.Parse(date), id, null, logoUrl, amount, "USD", category, isPending);
             var transaction = new BankTransaction(
                 (account ?? Accounts[0]).ProviderAccountId, replacesPending is null ? null : Unique(replacesPending), details);
             lock (_changes)
@@ -107,6 +113,34 @@ public class FakeBank : IBankDataProvider, ISandboxBank
         {
             lock (_changes)
                 _changes.Add((null, Unique(id)));
+            return this;
+        }
+
+        public IReadOnlyList<BankRecurringOutflow> RecurringOutflows { get; private set; } = [];
+
+        public Login RecurringOutflow(
+            string name,
+            decimal amount = 50,
+            string nextDueDate = "2027-01-01",
+            string lastChargeDate = "2026-12-01",
+            BillFrequency frequency = BillFrequency.Monthly,
+            BankAccount? account = null,
+            string? transactionId = null)
+        {
+            var streamId = Unique(name);
+            RecurringOutflows =
+            [
+                .. RecurringOutflows.Where(x => x.ProviderStreamId != streamId),
+                new BankRecurringOutflow(
+                    (account ?? Accounts[0]).ProviderAccountId,
+                    streamId,
+                    name,
+                    frequency,
+                    amount,
+                    DateOnly.Parse(nextDueDate),
+                    DateOnly.Parse(lastChargeDate),
+                    transactionId is null ? null : Unique(transactionId))
+            ];
             return this;
         }
 

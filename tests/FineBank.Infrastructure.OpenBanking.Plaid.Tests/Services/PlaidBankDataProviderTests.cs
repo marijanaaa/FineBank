@@ -163,6 +163,57 @@ public class PlaidBankDataProviderTests
         Assert.DoesNotThrowAsync(Act);
     }
 
+    [Test]
+    public async Task Given_RecurringStreams_When_OutflowsAreRead_Then_MapsTheLatestTransactionAndLastCharge()
+    {
+        _plaid.Returns(Recurring(Stream("s1", lastDate: "2026-12-01", transactionIds: ["t1", "t2"])));
+
+        var outflows = await _provider.GetRecurringOutflowsAsync("access", CancellationToken.None);
+
+        var outflow = outflows.Single();
+        Assert.That(outflow.ProviderStreamId, Is.EqualTo("s1"));
+        Assert.That(outflow.NextDueDate, Is.EqualTo(new DateOnly(2027, 1, 1)));
+        Assert.That(outflow.LastChargeDate, Is.EqualTo(new DateOnly(2026, 12, 1)));
+        Assert.That(outflow.LatestProviderTransactionId, Is.EqualTo("t2"));
+    }
+
+    [Test]
+    public async Task Given_AnInactiveStream_When_OutflowsAreRead_Then_ItIsExcluded()
+    {
+        _plaid.Returns(Recurring(Stream("s1", isActive: false)));
+
+        var outflows = await _provider.GetRecurringOutflowsAsync("access", CancellationToken.None);
+
+        Assert.That(outflows, Is.Empty);
+    }
+
+    [Test]
+    public async Task Given_AStreamWithNoPredictedNextDate_When_OutflowsAreRead_Then_ItIsExcluded()
+    {
+        _plaid.Returns(Recurring(Stream("s1", predictedNextDate: "null")));
+
+        var outflows = await _provider.GetRecurringOutflowsAsync("access", CancellationToken.None);
+
+        Assert.That(outflows, Is.Empty);
+    }
+
+    private static string Stream(
+        string id,
+        string predictedNextDate = "\"2027-01-01\"",
+        string lastDate = "2026-12-01",
+        string[]? transactionIds = null,
+        bool isActive = true) =>
+        $$"""
+        {
+            "stream_id": "{{id}}", "account_id": "a1", "description": "NETFLIX", "merchant_name": "Netflix",
+            "frequency": "MONTHLY", "last_amount": { "amount": 15.99 }, "predicted_next_date": {{predictedNextDate}},
+            "last_date": "{{lastDate}}", "transaction_ids": [{{string.Join(",", (transactionIds ?? ["t1"]).Select(x => $"\"{x}\""))}}],
+            "is_active": {{(isActive ? "true" : "false")}}
+        }
+        """;
+
+    private static string Recurring(string outflowStream) => $$"""{ "outflow_streams": [{{outflowStream}}], "inflow_streams": [] }""";
+
     private static string Account(string type, string subtype) =>
         $$"""
         {

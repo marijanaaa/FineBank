@@ -18,6 +18,18 @@ public class TransactionRepository(FineBankDbContext dbContext) : ITransactionRe
             .Where(x => providerTransactionIds.Contains(x.ProviderTransactionId))
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Transaction>> SearchAsync(
+        Guid userId, string query, int limit, CancellationToken cancellationToken) =>
+        await dbContext.Transactions
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .Where(x => EF.Functions.ILike(x.Description, $"%{query}%")
+                || (x.MerchantName != null && EF.Functions.ILike(x.MerchantName, $"%{query}%")))
+            .OrderByDescending(x => x.Date)
+            .ThenByDescending(x => x.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Transaction>> GetPageAsync(
         Guid userId,
         Guid? accountId,

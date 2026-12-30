@@ -1,5 +1,6 @@
 using FineBank.Application.OpenBanking;
 using FineBank.Domain.Models.Accounts;
+using FineBank.Domain.Models.Bills;
 using FineBank.Domain.Models.Transactions;
 using FineBank.Infrastructure.OpenBanking.Plaid.Contracts;
 
@@ -45,6 +46,28 @@ public static class PlaidMapper
                 transaction.IsoCurrencyCode,
                 ToCategory(transaction),
                 transaction.Pending));
+
+    public static BankRecurringOutflow ToBankRecurringOutflow(PlaidRecurringStream stream) =>
+        new(
+            stream.AccountId,
+            stream.StreamId,
+            string.IsNullOrWhiteSpace(stream.MerchantName) ? stream.Description : stream.MerchantName,
+            ToFrequency(stream.Frequency),
+            Math.Abs(stream.LastAmount.Amount),
+            stream.PredictedNextDate!.Value,
+            stream.LastDate,
+            stream.TransactionIds.Count > 0 ? stream.TransactionIds[^1] : null);
+
+    private static BillFrequency ToFrequency(string frequency) =>
+        frequency switch
+        {
+            "WEEKLY" => BillFrequency.Weekly,
+            "BIWEEKLY" => BillFrequency.Biweekly,
+            "SEMI_MONTHLY" => BillFrequency.SemiMonthly,
+            "MONTHLY" => BillFrequency.Monthly,
+            "ANNUALLY" => BillFrequency.Annually,
+            _ => BillFrequency.Unknown
+        };
 
     private static TransactionCategory ToCategory(PlaidTransaction transaction)
     {

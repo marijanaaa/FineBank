@@ -161,6 +161,71 @@ namespace FineBank.Infrastructure.DAL.PostgreSql.Migrations
                     b.ToTable("bank_connections", (string)null);
                 });
 
+            modelBuilder.Entity("FineBank.Domain.Models.Bills.Bill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("frequency");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateOnly>("LastChargeDate")
+                        .HasColumnType("date")
+                        .HasColumnName("last_charge_date");
+
+                    b.Property<string>("LatestProviderTransactionId")
+                        .HasColumnType("text")
+                        .HasColumnName("latest_provider_transaction_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<DateOnly>("NextDueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("next_due_date");
+
+                    b.Property<string>("ProviderStreamId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider_stream_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bills");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_bills_user_id");
+
+                    b.HasIndex("AccountId", "ProviderStreamId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_bills_account_id_provider_stream_id");
+
+                    b.ToTable("bills", (string)null);
+                });
+
             modelBuilder.Entity("FineBank.Domain.Models.Goals.CategoryLimit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -529,6 +594,23 @@ namespace FineBank.Infrastructure.DAL.PostgreSql.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_bank_connections_users_user_id");
+                });
+
+            modelBuilder.Entity("FineBank.Domain.Models.Bills.Bill", b =>
+                {
+                    b.HasOne("FineBank.Domain.Models.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bills_accounts_account_id");
+
+                    b.HasOne("FineBank.Infrastructure.DAL.PostgreSql.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bills_users_user_id");
                 });
 
             modelBuilder.Entity("FineBank.Domain.Models.Goals.CategoryLimit", b =>

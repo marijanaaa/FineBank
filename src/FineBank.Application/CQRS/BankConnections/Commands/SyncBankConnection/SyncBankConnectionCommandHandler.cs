@@ -4,6 +4,8 @@ using FineBank.Domain.Models.Accounts;
 using FineBank.Domain.Models.Accounts.Repositories;
 using FineBank.Domain.Models.BankConnections;
 using FineBank.Domain.Models.BankConnections.Repositories;
+using FineBank.Domain.Models.Bills;
+using FineBank.Domain.Models.Bills.Repositories;
 using FineBank.Domain.Models.Transactions;
 using FineBank.Domain.Models.Transactions.Repositories;
 using FineBank.Domain.UnitOfWork;
@@ -18,6 +20,7 @@ public class SyncBankConnectionCommandHandler(
     IBankConnectionRepository connectionRepository,
     IAccountRepository accountRepository,
     ITransactionRepository transactionRepository,
+    IBillRepository billRepository,
     IBankDataProvider bankDataProvider,
     IAccessTokenProtector accessTokenProtector,
     IUnitOfWork unitOfWork,
@@ -44,9 +47,13 @@ public class SyncBankConnectionCommandHandler(
             var bankAccounts = await bankDataProvider.GetAccountsAsync(accessToken, cancellationToken);
             var changes = await bankDataProvider.GetTransactionChangesAsync(
                 accessToken, connection.SyncCursor, cancellationToken);
-
-            await SaveAsync(connection, bankAccounts, changes, isLastAttempt, cancellationToken);
             isHistoryComplete = changes.History == BankHistoryStatus.Complete;
+
+            var recurringOutflows = isHistoryComplete
+                ? await TryGetRecurringOutflowsAsync(accessToken, cancellationToken)
+                : null;
+
+            await SaveAsync(connection, bankAccounts, changes, recurringOutflows, isLastAttempt, cancellationToken);
         }
         catch (BankReconnectRequiredException)
         {
@@ -71,10 +78,24 @@ public class SyncBankConnectionCommandHandler(
             await messageBus.ScheduleAsync(command with { Attempt = command.Attempt + 1 }, _historyCheckDelay);
     }
 
+    private async Task<IReadOnlyList<BankRecurringOutflow>?> TryGetRecurringOutflowsAsync(
+        string accessToken, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await bankDataProvider.GetRecurringOutflowsAsync(accessToken, cancellationToken);
+        }
+        catch (BankDataUnavailableException exception) when (exception.ErrorCode == "PRODUCT_NOT_READY")
+        {
+            return null;
+        }
+    }
+
     private Task SaveAsync(
         BankConnection readConnection,
         IReadOnlyList<BankAccount> bankAccounts,
         BankTransactionChanges changes,
+        IReadOnlyList<BankRecurringOutflow>? recurringOutflows,
         bool isLastAttempt,
         CancellationToken cancellationToken) =>
         unitOfWork.ExecuteInTransactionAsync(
@@ -88,6 +109,9 @@ public class SyncBankConnectionCommandHandler(
                 var accounts = await SaveAccountsAsync(connection, bankAccounts, cancellationToken);
                 await SaveTransactionsAsync(connection, accounts, changes, cancellationToken);
 
+                if (recurringOutflows is not null)
+                    await SaveBillsAsync(connection, accounts, recurringOutflows, cancellationToken);
+
                 connection.RecordUpdate(
                     changes.Cursor,
                     isDataAvailable: isLastAttempt || changes.History != BankHistoryStatus.NotReady,
@@ -95,6 +119,54 @@ public class SyncBankConnectionCommandHandler(
                 await unitOfWork.SaveChangesAsync(cancellationToken);
             },
             cancellationToken);
+
+    private async Task SaveBillsAsync(
+        BankConnection connection,
+        Dictionary<string, Account> accounts,
+        IReadOnlyList<BankRecurringOutflow> recurringOutflows,
+        CancellationToken cancellationToken)
+    {
+        var accountIds = accounts.Values.Select(x => x.Id).ToList();
+        var bills = (await billRepository.GetByAccountIdsAsync(accountIds, cancellationToken))
+            .ToDictionary(x => x.ProviderStreamId);
+        var seenStreamIds = new HashSet<string>();
+
+        foreach (var outflow in recurringOutflows)
+        {
+            if (!accounts.TryGetValue(outflow.ProviderAccountId, out var account) || account.IsRemoved)
+                continue;
+
+            seenStreamIds.Add(outflow.ProviderStreamId);
+
+            if (bills.TryGetValue(outflow.ProviderStreamId, out var bill))
+            {
+                bill.UpdateFromBank(
+                    outflow.Name,
+                    outflow.Frequency,
+                    outflow.Amount,
+                    outflow.NextDueDate,
+                    outflow.LastChargeDate,
+                    outflow.LatestProviderTransactionId);
+            }
+            else
+            {
+                bill = Bill.Create(
+                    connection.UserId,
+                    account.Id,
+                    outflow.ProviderStreamId,
+                    outflow.Name,
+                    outflow.Frequency,
+                    outflow.Amount,
+                    outflow.NextDueDate,
+                    outflow.LastChargeDate,
+                    outflow.LatestProviderTransactionId);
+                billRepository.Add(bill);
+            }
+        }
+
+        foreach (var bill in bills.Values.Where(x => x.IsActive && !seenStreamIds.Contains(x.ProviderStreamId)))
+            bill.Deactivate();
+    }
 
     private async Task<Dictionary<string, Account>> SaveAccountsAsync(
         BankConnection connection, IReadOnlyList<BankAccount> bankAccounts, CancellationToken cancellationToken)
