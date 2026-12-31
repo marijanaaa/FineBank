@@ -50,4 +50,20 @@ public class SmtpEmailSenderTests
         Assert.That(message.RootElement.GetProperty("Subject").GetString(), Is.EqualTo("Reset"));
         Assert.That(message.RootElement.GetProperty("Text").GetString()!.Trim(), Is.EqualTo(link));
     }
+
+    [Test]
+    public void Given_LoginAndServerWithoutTls_When_EmailIsSent_Then_ItIsRefused()
+    {
+        var sender = new SmtpEmailSender(Options.Create(new SmtpOptions
+        {
+            Host = _mailbox.Hostname,
+            Port = _mailbox.GetMappedPublicPort(SmtpPort),
+            FromAddress = "no-reply@finebank.local",
+            Username = "user",
+            Password = "password"
+        }));
+
+        Assert.ThrowsAsync<NotSupportedException>(
+            () => sender.SendAsync(new EmailMessage("ana@example.com", "Reset", "Text"), CancellationToken.None));
+    }
 }

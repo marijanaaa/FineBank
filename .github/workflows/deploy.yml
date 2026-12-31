@@ -1,0 +1,74 @@
+name: Deploy API
+
+# Started by hand: Actions > Deploy API > Run workflow. The settings are described under "Deploy" in README.md.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency: deploy-api
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: cp src/FineBank.Presentation.WebApi/appsettings.example.json src/FineBank.Presentation.WebApi/appsettings.json
+      - run: dotnet test
+
+  deploy:
+    needs: test
+    runs-on: windows-latest
+    env:
+      PROJECT: src/FineBank.Presentation.WebApi
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # The real settings are environment variables on the server.
+      - run: Copy-Item "$env:PROJECT/appsettings.example.json" "$env:PROJECT/appsettings.json"
+
+      # Without this code the API does not start outside Development.
+      - name: Generate the Wolverine handler code
+        working-directory: src/FineBank.Presentation.WebApi
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+        run: dotnet run -c Release --no-launch-profile -- codegen write
+
+      - run: dotnet publish $env:PROJECT -c Release -o publish
+
+      - name: Upload with Web Deploy
+        env:
+          SITE: ${{ secrets.WEBSITE_NAME }}
+          SERVER: ${{ secrets.SERVER_COMPUTER_NAME }}
+          USERNAME: ${{ secrets.SERVER_USERNAME }}
+          PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+        run: |
+          $msdeploy = "$env:ProgramFiles\IIS\Microsoft Web Deploy V3\msdeploy.exe", "${env:ProgramFiles(x86)}\IIS\Microsoft Web Deploy V3\msdeploy.exe" |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $msdeploy) { throw "Web Deploy is not installed on this runner." }
+
+          & $msdeploy -verb:sync `
+            "-source:contentPath='$PWD\publish'" `
+            "-dest:contentPath='$env:SITE',computerName='$env:SERVER/MsDeploy.axd?site=$env:SITE',userName='$env:USERNAME',password='$env:PASSWORD',authType='Basic'" `
+            -enableRule:AppOffline -enableRule:DoNotDeleteRule -retryAttempts:3
+          if ($LASTEXITCODE -ne 0) { throw "Web Deploy failed with code $LASTEXITCODE." }
+
+      # 401 means that the API runs and asks for a login.
+      - name: Check that the API runs
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if (-not $env:API_URL) { throw "Set the repository variable API_URL." }
+          foreach ($attempt in 1..12) {
+            $status = curl.exe -s -o NUL -w "%{http_code}" --max-time 30 "$env:API_URL/api/users/me"
+            if ($status -eq "401") { Write-Host "The API runs."; exit 0 }
+            Write-Host "Attempt ${attempt}: status $status"
+            Start-Sleep -Seconds 5
+          }
+          throw "The API does not answer as expected."

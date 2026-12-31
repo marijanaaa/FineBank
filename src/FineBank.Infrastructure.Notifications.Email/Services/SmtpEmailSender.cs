@@ -15,6 +15,8 @@ public class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSender
 {
     private const string SenderName = "FineBank";
 
+    private const int ImplicitTlsPort = 465;
+
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         using var email = new MimeMessage();
@@ -24,8 +26,21 @@ public class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSender
         email.Body = new TextPart("plain") { Text = message.Body };
 
         using var client = new SmtpClient();
-        await client.ConnectAsync(options.Value.Host, options.Value.Port, SecureSocketOptions.None, cancellationToken);
+        await client.ConnectAsync(options.Value.Host, options.Value.Port, GetSecurity(options.Value), cancellationToken);
+        if (HasLogin(options.Value))
+            await client.AuthenticateAsync(options.Value.Username, options.Value.Password, cancellationToken);
+
         await client.SendAsync(new SendRequest(email), cancellationToken);
         await client.DisconnectAsync(true, cancellationToken);
+    }
+
+    private static bool HasLogin(SmtpOptions options) => options.Username.Length > 0;
+
+    private static SecureSocketOptions GetSecurity(SmtpOptions options)
+    {
+        if (options.Port == ImplicitTlsPort)
+            return SecureSocketOptions.SslOnConnect;
+
+        return HasLogin(options) ? SecureSocketOptions.StartTls : SecureSocketOptions.None;
     }
 }

@@ -9,6 +9,7 @@ riderModule.iml
 *.user
 TestResults/
 *.log
+/src/FineBank.Presentation.WebApi/Internal/Generated/
 
 .env
 .env.*

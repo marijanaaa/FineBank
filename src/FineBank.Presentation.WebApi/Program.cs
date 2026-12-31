@@ -11,6 +11,7 @@ using FineBank.Presentation.WebApi.Development;
 using FineBank.Presentation.WebApi.Middlewares;
 using FineBank.Presentation.WebApi.OpenApi;
 
+using JasperFx;
 using JasperFx.CodeGeneration.Model;
 
 using Microsoft.AspNetCore.DataProtection;
@@ -37,7 +38,8 @@ builder.Services.AddHostedService<BankUpdateScheduler>();
 
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("FineBank");
 if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
-    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+    dataProtection.PersistKeysToFileSystem(
+        new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, keysPath)));
 
 builder.Services.AddSessionAuthentication();
 builder.Services.AddRequestLimits();
@@ -50,6 +52,9 @@ builder.Services.ConfigureHttpJsonOptions(
 builder.Services.AddSwagger();
 
 var app = builder.Build();
+
+if (args is ["codegen", ..])
+    return await app.RunJasperFxCommands(args);
 
 var forwardedHeadersOptions = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor };
 forwardedHeadersOptions.KnownIPNetworks.Clear();
@@ -85,3 +90,4 @@ if (isSwaggerEnabled)
 
 await app.Services.MigrateDatabaseAsync();
 await app.RunAsync();
+return 0;

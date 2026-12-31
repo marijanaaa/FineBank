@@ -177,6 +177,33 @@ dotnet tool install --global dotnet-ef
 dotnet ef migrations add <Name> --project src/FineBank.Infrastructure.DAL.PostgreSql --startup-project src/FineBank.Presentation.WebApi
 ```
 
+## Deploy
+
+The API and the database run on [MonsterASP.NET](https://www.monsterasp.net), and the web app on Netlify. Docker Compose is only for local use. The web app forwards `/api` to the API, so the browser sees one address and the login cookie works.
+
+1. In the MonsterASP.NET control panel, create a website (.NET 10) and a **PostgreSQL** database.
+2. Under **Scripting > Environment variables**, add:
+
+   | Name | Value |
+   | --- | --- |
+   | `ConnectionStrings__FineBank` | `Host=...;Port=...;Database=...;Username=...;Password=...` from the database page |
+   | `DataProtection__KeysPath` | `../private/keys` (deployments do not touch this folder) |
+   | `Frontend__BaseUrl` | Address of the web app, for example `https://<name>.netlify.app` |
+   | `Plaid__ClientId`, `Plaid__Secret` | Plaid **Sandbox** keys |
+   | `Smtp__Host`, `Smtp__Port` | For example `smtp.gmail.com` and `587` |
+   | `Smtp__Username`, `Smtp__Password` | Mail login. Gmail needs an app password |
+   | `Smtp__FromAddress` | The sender. For Gmail, the same address as the username |
+
+   Do not set `ASPNETCORE_ENVIRONMENT` or `Swagger__Enabled`.
+3. Turn on **WebDeploy** on the website's **Deploy** page. In GitHub, under **Settings > Secrets and variables > Actions**, add the secrets `WEBSITE_NAME`, `SERVER_COMPUTER_NAME` (`https://siteXXXX.siteasp.net:8172`), `SERVER_USERNAME` and `SERVER_PASSWORD`, and the variable `API_URL` (`https://<name>.runasp.net`, without a slash at the end).
+4. Run **Actions > Deploy API**. It runs the tests, uploads the API and checks that it answers. The API creates the database tables when it starts.
+5. On the free plan, HTTPS is turned on by MonsterASP.NET support after the first upload. Until then, the last check fails. Do not use the app over HTTP.
+6. Deploy the web app as described in [FineBank-Client](https://github.com/marijanaaa/FineBank-Client).
+
+Outside Development, Wolverine needs handler code that is generated before the build (`dotnet run -- codegen write`). The workflow does this. If you publish by hand, do it first, or the API does not start. Delete `Internal/Generated` afterwards, so old code does not break later builds.
+
+On the free plan the API stops after 30 minutes without visitors. The next request is slow, and bank data is not updated in the background while it is stopped.
+
 ## Security
 
 - Never commit `.env`, `appsettings.json`, certificates or keys. Git ignores them.
